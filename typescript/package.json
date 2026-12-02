@@ -1,0 +1,44 @@
+{
+  "name": "@novin/sdk",
+  "version": "1.0.0",
+  "description": "MIT-licensed zero-dependency TypeScript client SDK for the Novin Cloud REST/SSE API, operator steering, camera tool bridge, and signed webhooks.",
+  "author": "Novin Technologies Ltd. <info@novin.uk>",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.6.0"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.0"
+  },
+  "keywords": [
+    "novin",
+    "security",
+    "vms",
+    "bms",
+    "webhooks",
+    "sse",
+    "sdk"
+  ]
+}

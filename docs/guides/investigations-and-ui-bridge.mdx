@@ -1,0 +1,72 @@
+---
+title: Operator Steering & Opt-In UI Bridge
+description: Send single-call operator guidance to Novin's autonomous pipeline and enable bounded 1-4 camera UI directives.
+---
+
+# Operator Steering & Opt-In UI Bridge
+
+Novin's autonomous verification pipeline owns multi-camera execution and follow-up scheduling internally. External VMS, BMS, and ARC integrators never have to manage internal execution lifecycles—instead, the public surface exposes clean case verdicts, a single operator-to-pipeline steering endpoint, a local-RTSP camera tool bridge, and opt-in `1–4` camera UI directives.
+
+## Single-Call Operator Steering (`POST /api/v1/incidents/{incident_id}/steer`)
+
+Integrators holding the `incidents:steer` scope can send free-text operator guidance and up to **4 optional focus `camera_ids`** directly to an active case:
+
+- **Endpoint**: `POST /api/v1/incidents/{incident_id}/steer`
+- **Scope**: `incidents:steer`
+- **Request Body**: `{ "message": "...", "actor"?: "operator-jane", "camera_ids"?: ["cam-1", ...] }` (`camera_ids` max 4 items)
+- **Response (`202 Accepted`)**: `{ "accepted": true, "incident_id": "...", "message_id": "...", "sequence": 1, "delivered": "live" | "follow_up" | "sandbox", "camera_ids": [...] }`
+
+### C# (`.NET 8` & `.NET Framework 4.7.2/4.8`)
+```csharp
+var ack = await client.Incidents.SteerAsync(
+    incidentId: jobId,
+    message: "Track the subject near bay 3 and the rear fence",
+    actor: "operator-jane",
+    cameraIds: new[] { "cam-bay-3", "cam-rear-fence" }
+);
+```
+
+### Python
+```python
+ack = client.incidents.steer(
+    incident_id,
+    message="Track the subject near bay 3 and the rear fence",
+    actor="operator-jane",
+    camera_ids=["cam-bay-3", "cam-rear-fence"],
+)
+```
+
+### TypeScript
+```ts
+const ack = await client.incidents.steer(incidentId, {
+  message: "Track the subject near bay 3 and the rear fence",
+  actor: "operator-jane",
+  cameraIds: ["cam-bay-3", "cam-rear-fence"],
+});
+```
+
+## Opt-In Operator UI Bridge (1–4 Cameras)
+
+Integrators holding the `ui:bridge` scope can opt in to `ui.directive` and `ui.suggest` events so Novin surfaces relevant exit cameras and an operator context panel inside their VMS or ARC client:
+
+```python
+client.provider.set_ui_capabilities(
+    enabled=True,
+    max_cameras_on_screen=4,
+    actions=["open_cameras", "open_investigation_panel", "highlight_evidence", "show_suggestion"],
+)
+```
+
+Both `GET /api/v1/integrations/capabilities` and `PUT /api/v1/integrations/capabilities` return `{ "capabilities": { ... }, "allowed_actions": [ ... ] }`.
+
+> When using **`NovinCameraBridge`** (C#), **`AsyncCameraBridge`** (Python), or **`CameraBridge`** (TypeScript), setting `EnableUiBridge = true` / `enable_ui_bridge=True` / `enableUiBridge: true` automatically registers your capability manifest and validates every incoming UI directive against the `1..4` camera cap and human-only safety rules before invoking your callback.
+
+### Non-Negotiable Safety Boundaries
+1. **Hard 4-Camera Cap**: `max_cameras_on_screen` is strictly bounded to `1..4`.
+2. **Human-Only Alarm Decisions**: Novin never emits `resolve`, `dismiss`, `escalate`, `acknowledge`, `steer`, or `recheck` UI directives. Only a human operator may close or escalate an alarm.
+
+## Related Guides
+
+- [Webhooks, Unified SSE & Headless BMS Routing](./webhooks-and-sse.mdx)
+- [Camera & Media Tool Provider Bridge](./camera-tool-provider.mdx)
+- [Back to Overview](../index.mdx)

@@ -1,0 +1,78 @@
+---
+title: Webhooks, Unified SSE & Headless BMS Routing
+description: Push-first 24/7 verdict and UI directive delivery via dual-HMAC signed webhooks and resumable SSE streams.
+---
+
+# Webhooks, Unified SSE & Headless BMS Routing
+
+Novin Cloud is **push-first**: never poll `/api/v1/incidents` in a tight loop. Use **Signed Webhooks** for durable server-to-server delivery, **Unified SSE** (`GET /api/v1/incidents/stream`) for real-time VMS/ARC client streams, and `GET /api/v1/incidents/{identifier}/updates?since_seq=N` strictly for reconnect catch-up.
+
+## Signed Webhooks (`X-Novin-Signature-256`)
+
+Every webhook request includes:
+- `X-Novin-Signature-256: t=<unix>,v1=<current_hex>[,v1=<previous_hex>]`
+- `X-Novin-Timestamp: <unix>`
+- `X-Novin-Event: verdict.initial | verdict.updated | ui.directive | ui.suggest`
+- `X-Novin-Delivery-Id: <unique_delivery_id>`
+
+During a managed webhook signing secret rotation grace window, Novin emits **both** `v1=` signatures (`HMAC-SHA256` over `<t>.<raw_body>`) so integrators can deploy new secrets with zero dropped deliveries.
+
+### Python
+```python
+import os
+from novin_sdk import verify_webhook_signature
+
+result = verify_webhook_signature(
+    raw_body,
+    request.headers,
+    secret=os.environ["NOVIN_WEBHOOK_SECRET"],
+    tolerance_sec=300,
+    replay_check=lambda delivery_id: cache.add_if_absent(delivery_id, ttl=600),
+)
+```
+
+### C# (`.NET 8` & `.NET Framework 4.7.2/4.8`)
+```csharp
+var verified = client.Webhooks.Verify(
+    rawBody: rawBodyBytes,
+    headers: requestHeaders,
+    secret: Environment.GetEnvironmentVariable("NOVIN_WEBHOOK_SECRET")!,
+    toleranceSec: 300,
+    replayCheck: deliveryId => seenDeliveries.TryAdd(deliveryId, 0)
+);
+if (!verified.Ok) throw new UnauthorizedAccessException(verified.ErrorCategory);
+```
+
+## Unified SSE Stream (`GET /api/v1/incidents/stream`)
+
+Stream all authorized events (`ready`, `verdict.initial`, `verdict.updated`, `ui.directive`, `ui.suggest`, `tool.request`) over a single HTTPS connection with automatic `Last-Event-ID` resume and 15-second keepalives:
+
+### Python
+```python
+for event in client.stream.subscribe(
+    site_id="site-london-01",
+    events=["verdict.initial", "verdict.updated", "ui.directive", "tool.request"],
+):
+    print(event.id, event.event, event.data)
+```
+
+### C# (`.NET 8` & `.NET Framework 4.7.2/4.8`)
+```csharp
+await foreach (var ev in client.Stream.SubscribeAsync(
+    siteId: "site-london-01",
+    events: new[] { "verdict.initial", "verdict.updated", "ui.directive", "tool.request" },
+    cancellationToken: ct))
+{
+    Console.WriteLine($"{ev.Id} [{ev.Event}] {ev.RawData}");
+}
+```
+
+## Headless BMS & ARC Routing
+
+Pass `headless_mode: true` on `POST /api/v1/ingest` (or request a headless key profile from Novin) to route verdicts exclusively to your integration's webhook and SSE stream without cluttering a shared operator wall.
+
+## Related Guides
+
+- [Operator Steering & Opt-In UI Bridge](./investigations-and-ui-bridge.mdx)
+- [Camera & Media Tool Provider Bridge](./camera-tool-provider.mdx)
+- [Back to Overview](../index.mdx)

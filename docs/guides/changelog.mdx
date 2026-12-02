@@ -1,0 +1,38 @@
+---
+title: Changelog & Versioning
+description: Release history, API stability guarantees, and breaking-change policy for the Novin Enterprise VMS Integration API and SDKs.
+---
+
+# Changelog & Versioning
+
+## Versioning & Compatibility Policy
+
+- **Enterprise VMS REST API**: Path-versioned under `/api/v1/...`. Additive fields on response objects and new optional request fields are backwards-compatible.
+- **Official Thin SDKs (`Novin.Sdk`, `novin-sdk`, `@novin/sdk`, `novin-sdk/go`)**: Follow Semantic Versioning (`MAJOR.MINOR.PATCH`) and share a single cross-language conformance suite (`../spec/conformance.json`) and OpenAPI 3.1 contract (`../openapi/novin-v1.openapi.json`).
+- **Deprecation Notice**: Any breaking change to `/api/v1` requires a new major version prefix or a minimum 90-day deprecation window with `Deprecation` and `Sunset` HTTP headers.
+
+---
+
+## v1.0.0 — Autonomous Enterprise VMS Integration Surface
+
+### VMS Integration API (14 Paths / 17 Operations)
+- **Enterprise-Provisioned Scoped Keys**: Introduced `nvn_live_` (production) and `nvn_test_` (zero-cost deterministic sandbox) Bearer credentials provisioned by Novin with least-privilege scopes (`ingest:write`, `incidents:read`, `incidents:steer`, `sites:read`, `sites:write`, `ui:bridge`, `media:provide`) and `allowed_site_ids` zero-oracle isolation.
+- **Site Context, Keyholders & Output Delivery (`GET/PUT /api/v1/sites/{site_id}`)**: Added persistent per-site onboarding for operating hours (`expected_hours`, `timezone`), operational `brief`, `site_policies`, `restricted_zones`, `high_value_zones`, `critical_assets`, `known_benign_patterns`, `authorized_contractors`, `temporary_notes`, `response_policy`, prioritized `keyholders[]` (E.164 phone numbers, up to 10 contacts with automatic top-2 sync into site context), and standing `webhook_url` / `destinations[]` (up to 8 destinations, write-only `auth_value`).
+- **Enriched Alarm Ingest & Action-Case Escalation (`POST /api/v1/ingest`)**: Added structured `alarm` metadata (`alarm_code`, `event_type`, `armed_state`, `panel_id`, `zone`, `priority`, `triggered_at`), per-event `keyholders[]` override, per-event `callback_url` / `deliver_to[]`, and the structured `escalation` block (`required`, `recommended_action`: `escalate_keyholder` | `escalate_operator` | `operator_review` | `close_no_action`, matched `keyholders[]`, and echoed `callback_url`) on verified Action Cases.
+- **Universal Idempotency & Rate-Limit Headers**: All mutating `POST` endpoints support `Idempotency-Key` (UUIDv4) with cached replay (`X-Idempotent-Replayed: true`), `409 Conflict` payload-mismatch protection, and sliding-window `X-RateLimit-*` / `Retry-After` headers.
+- **Cases & Single-Call Operator Steering**: Exposed `GET /api/v1/incidents` (`?brand_id=` required), `GET /api/v1/incidents/{job_id}` (`?wait_ms=0..10000`), `GET /api/v1/incidents/{identifier}/updates`, and `POST /api/v1/incidents/{incident_id}/steer` (`incidents:steer`, max 4 `camera_ids`). Novin's autonomous pipeline owns investigation execution internally without requiring external lifecycle management.
+- **Unified SSE Stream**: Added `GET /api/v1/incidents/stream` with `Last-Event-ID` resume, 15-second keepalives, and scope-filtered event delivery (`ready`, `verdict.initial`, `verdict.updated`, `ui.directive`, `ui.suggest`, `tool.request`).
+- **Opt-In Operator UI Bridge**: Added `GET/PUT /api/v1/integrations/capabilities` enforcing a strict `1..4` camera cap and refusing human-only alarm disposition actions (`resolve`, `dismiss`, `escalate`, `acknowledge`, `steer`, `recheck`).
+- **Camera & Media Tool Provider Bridge**: Added `POST /api/v1/media/upload-url` (magic-byte validated JPEG/PNG/MP4 presigned uploads) and `GET/PUT /api/v1/integrations/provider`, `/heartbeat`, and `POST /api/v1/integrations/tool-results/{call_id}` (rejecting raw RTSP URLs or credentials).
+
+### Official Thin SDKs & Release Packaging
+- **C# (`Novin.Sdk` `1.0.0`)**: Multi-targets **`.NET 8.0`** (zero external NuGet dependencies) and **`netstandard2.0`** (**`.NET Framework 4.7.2/4.8`** Windows VMS/ARC compatibility), with typed `NovinClient` resources (`Sites`, `Media`, `Ingest`, `Incidents`, `Stream`, `Provider`, `Webhooks`), `SiteContextRequest` / `KeyholderContact` / `AlarmContext` / `EscalationInfo` models, automatic retries, `Idempotency-Key`, dual-HMAC webhook verification, prebuilt dual-TFM `Novin.Sdk.1.0.0.nupkg` GitHub Release asset, and the 24/7 self-healing **`NovinCameraBridge`** (unlimited SSE reconnects + heartbeat `404` auto re-registration).
+- **Python (`novin-sdk` `1.0.0`)**: Sync (`NovinClient`) and async (`AsyncNovinClient`) clients with `client.sites.upsert`/`get`, 24/7 self-healing **`AsyncCameraBridge`** (unlimited SSE reconnects, `429`/`5xx` SSE backoff with `Retry-After`, and heartbeat `404` auto re-registration), automatic `Idempotency-Key` generation/retry preservation, HTTPS-by-default & redirect-blocking transport, dual-HMAC webhook verifier, and prebuilt `.whl`/`.tar.gz` GitHub Release assets.
+- **TypeScript (`@novin/sdk` `1.0.0`)**: Zero-dependency ESM TypeScript client for Node.js `>=20` with `client.sites.upsert`/`get`, strict `.d.ts` declarations for keyholders/alarm/escalation, automatic `"prepare": "npm run build"`, 24/7 self-healing **`CameraBridge`** (unlimited SSE reconnects + heartbeat `404` auto re-registration), SSE async iterator, dual-HMAC webhook verification, and prebuilt `.tgz` GitHub Release asset.
+- **Go (`github.com/oherbert346-create/novin-sdk/go` `v1.0.0`)**: Zero-dependency Go `>=1.22` stdlib client with full enterprise parity — `UpsertSite` / `GetSite`, typed `SiteContextRequest` / `KeyholderContact` / `AlarmContext` / `EscalationInfo` models, one-call presigned `UploadMediaBytes` (zero Bearer token leak), local `ValidateCameras` RTSP/credential guard, 24/7 self-healing **`CameraBridge`** (unlimited SSE reconnects + heartbeat `404` auto re-registration), `SubscribeIncidents` resumable SSE, and full `conformance.json` webhook verification (`VerifyWebhook` / `VerifyWebhookStrict` with anti-spoofing & `ReplayCheck`).
+- **End-to-End Integration Guide & Diagrams**: Added [End-to-End Alarm Flow, Site Context, Keyholders & Payloads](./alarm-flow-and-payloads.mdx) with visual architecture, sequence, and escalation routing diagrams plus complete annotated JSON payloads.
+- **Continuous Public CI & Zero-Leak Releases**: Public repository GitHub Actions CI (`.github/workflows/ci.yml`) continuously verifies OpenAPI/conformance parity, dual-TFM C# (`net8.0` + `netstandard2.0` `-warnaserror` + `.nupkg` inspection), Python `3.11`/`3.12`, TypeScript `Node 20`/`22` (+ clean external `.tgz` consumer import), and Go `1.22` (`go vet` + `-race`), with unified `Novin Technologies Ltd.` licensing across all packages.
+
+---
+
+- [Back to Overview](../index.mdx)

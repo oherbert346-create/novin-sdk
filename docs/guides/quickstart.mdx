@@ -1,0 +1,238 @@
+---
+title: 5-Minute Quickstart
+description: Upload presigned media, submit an alarm trigger, and run the turnkey NovinCameraBridge using an enterprise-provisioned nvn_test_ key.
+---
+
+# 5-Minute Quickstart
+
+Test your VMS, BMS, or ARC integration against Novin's deterministic zero-cost sandbox using an enterprise-provisioned `nvn_test_` credential, then switch to your `nvn_live_` credential for production sites.
+
+Need integration credentials? Contact [info@novin.uk](mailto:info@novin.uk?subject=Novin%20VMS%20Integration%20Access).
+
+## 1. Install Directly from GitHub
+
+All four thin SDK clients are installable directly from [`https://github.com/oherbert346-create/novin-sdk`](https://github.com/oherbert346-create/novin-sdk):
+
+- **C# (`Novin.Sdk` — multi-targets `.NET 8.0` zero-dep + `netstandard2.0` for `.NET Framework 4.7.2/4.8` Windows VMS / ARC hosts)**:
+  ```bash
+  git clone https://github.com/oherbert346-create/novin-sdk.git
+  dotnet add reference novin-sdk/csharp/Novin.Sdk/Novin.Sdk.csproj
+  ```
+- **Python (`>=3.11`)**:
+  ```bash
+  pip install "novin-sdk @ git+https://github.com/oherbert346-create/novin-sdk.git#subdirectory=python"
+  ```
+- **TypeScript / Node.js (`>=20`, auto-builds `dist/` via `prepare`)**:
+  ```bash
+  git clone https://github.com/oherbert346-create/novin-sdk.git && npm install ./novin-sdk/typescript
+  ```
+- **Go (`>=1.22`, stdlib only)**:
+  ```bash
+  go get github.com/oherbert346-create/novin-sdk/go@v1.0.0
+  ```
+
+## 2. Optional One-Time Site Context & Keyholder Onboarding
+
+Persist each site's operating hours, operational brief, known benign patterns, prioritized keyholder telephone numbers (`keyholders[]`), and standing output `webhook_url` once via `PUT /api/v1/sites/{site_id}` (scope `sites:write`), or pass per-event `keyholders[]` and `callback_url` directly on `POST /api/v1/ingest`. See the **[End-to-End Alarm Flow, Site Context, Keyholders & Payloads](./alarm-flow-and-payloads.mdx)** guide for complete visual architecture and sequence flow diagrams and annotated JSON payloads.
+
+## 3. Upload Presigned Media & Submit an Alarm
+
+Every `POST /api/v1/ingest` payload includes your required `brand_id` and `site` (`site_id`, optional `camera_id`, `zone`), along with `media_refs`, `source_system`, optional structured `alarm` metadata, optional per-event `keyholders`, and optional `callback_url`:
+
+### C# (`.NET 8` & `.NET Framework 4.7.2/4.8`)
+```csharp
+using Novin.Sdk;
+
+using var client = new NovinClient(new NovinClientOptions(
+    BaseUrl: "https://api.novin.uk",
+    ApiKey: Environment.GetEnvironmentVariable("NOVIN_API_KEY")!
+));
+
+// 0. Persist site context, keyholder phone numbers & standing webhook URL once per site
+await client.Sites.UpsertAsync("site-london-01", new SiteContextRequest(
+    SiteName: "London Logistics Hub",
+    ExpectedHours: "Mon-Fri 07:00-19:00",
+    Timezone: "Europe/London",
+    Keyholders: new[]
+    {
+        new KeyholderContact("Sarah Patel", "+447700900123", Role: "primary_keyholder", Priority: 1)
+    },
+    WebhookUrl: "https://arc.example/webhooks/novin/site-london-01"
+));
+
+// 1. Mint presigned PUT URL & upload JPEG bytes directly (no Bearer token sent to storage)
+var jpegBytes = File.ReadAllBytes("north-gate.jpg");
+var mediaRef = (await client.Media.UploadBytesAsync(
+    jpegBytes,
+    contentType: "image/jpeg",
+    dataRegion: "eu"
+)).MediaRef;
+
+// 2. Submit alarm event with structured alarm metadata and optional per-event callback_url
+var verdict = await client.Ingest.SubmitAsync(new IngestEventRequest(
+    BrandId: "harbor",
+    Site: new SitePlacement(SiteId: "site-london-01", CameraId: "cam-north-gate"),
+    MediaRefs: new[] { mediaRef },
+    ExternalRef: "sandbox_alert",
+    SourceSystem: "arc-vms",
+    Alarm: new AlarmContext(AlarmCode: "BA", EventType: "perimeter_intrusion", ArmedState: "armed"),
+    CallbackUrl: "https://arc.example/webhooks/novin/alarms/sandbox_alert",
+    HeadlessMode: true
+));
+Console.WriteLine($"Job {verdict.JobId}: {verdict.Status} -> {verdict.Escalation?.RecommendedAction}");
+
+// 3. Optional: send operator steering guidance (max 4 focus cameras)
+await client.Incidents.SteerAsync(
+    incidentId: verdict.JobId,
+    message: "Check adjacent east loading dock camera",
+    actor: "operator-jane",
+    cameraIds: new[] { "cam-east-dock", "cam-north-gate" }
+);
+```
+
+> **Building a Windows VMS or ARC connector?** Drop in **`NovinCameraBridge`** to handle camera registration, heartbeats, 24/7 SSE resume, presigned snapshot/clip uploads, tool-result submission, and bounded `1–4` camera UI directives automatically. See the [Camera & Media Tool Provider Bridge](./camera-tool-provider.mdx) guide.
+
+### Python
+```python
+import os
+from novin_sdk import NovinClient
+
+with NovinClient("https://api.novin.uk", api_key=os.environ["NOVIN_API_KEY"]) as client:
+    client.sites.upsert("site-london-01", {
+        "site_name": "London Logistics Hub",
+        "expected_hours": "Mon-Fri 07:00-19:00",
+        "timezone": "Europe/London",
+        "keyholders": [{"name": "Sarah Patel", "phone": "+447700900123", "role": "primary_keyholder", "priority": 1}],
+        "webhook_url": "https://arc.example/webhooks/novin/site-london-01",
+    })
+
+    with open("north-gate.jpg", "rb") as fh:
+        media_ref = client.media.upload_bytes(
+            fh.read(), content_type="image/jpeg", data_region="eu"
+        )
+
+    verdict = client.ingest.submit({
+        "brand_id": "harbor",
+        "site": {"site_id": "site-london-01", "camera_id": "cam-north-gate"},
+        "media_refs": [media_ref],
+        "external_ref": "sandbox_alert",
+        "source_system": "arc-vms",
+        "alarm": {"alarm_code": "BA", "event_type": "perimeter_intrusion", "armed_state": "armed"},
+        "callback_url": "https://arc.example/webhooks/novin/alarms/sandbox_alert",
+        "headless_mode": True,
+    })
+    print(verdict["job_id"], verdict["response"]["action"], verdict.get("escalation"))
+
+    # List recent cases (brand_id is required on GET /api/v1/incidents)
+    recent = client.incidents.list(brand_id="harbor", site_id="site-london-01", limit=20)
+    print(len(recent["incidents"]))
+```
+
+### TypeScript
+```ts
+import { readFile } from "node:fs/promises";
+import { NovinClient } from "@novin/sdk";
+
+const client = new NovinClient({
+  baseUrl: "https://api.novin.uk",
+  apiKey: process.env.NOVIN_API_KEY!,
+});
+
+await client.sites.upsert("site-london-01", {
+  site_name: "London Logistics Hub",
+  expected_hours: "Mon-Fri 07:00-19:00",
+  timezone: "Europe/London",
+  keyholders: [{ name: "Sarah Patel", phone: "+447700900123", role: "primary_keyholder", priority: 1 }],
+  webhook_url: "https://arc.example/webhooks/novin/site-london-01",
+});
+
+const mediaRef = await client.media.uploadBytes(
+  await readFile("north-gate.jpg"),
+  "image/jpeg",
+  { dataRegion: "eu" }
+);
+
+const verdict = await client.ingest.submit({
+  brand_id: "harbor",
+  site: { site_id: "site-london-01", camera_id: "cam-north-gate" },
+  media_refs: [mediaRef],
+  external_ref: "sandbox_alert",
+  source_system: "arc-vms",
+  alarm: { alarm_code: "BA", event_type: "perimeter_intrusion", armed_state: "armed" },
+  callback_url: "https://arc.example/webhooks/novin/alarms/sandbox_alert",
+  headless_mode: true,
+});
+console.log(verdict.job_id, verdict.response, verdict.escalation);
+
+// brandId is required on GET /api/v1/incidents
+const recent = await client.incidents.list({
+  brandId: "harbor",
+  siteId: "site-london-01",
+  limit: 20,
+});
+console.log(recent.incidents.length);
+```
+
+### Go
+```go
+client, err := novin.NewClient(novin.ClientOptions{
+    BaseURL: "https://api.novin.uk",
+    APIKey:  os.Getenv("NOVIN_API_KEY"),
+})
+if err != nil {
+    log.Fatal(err)
+}
+
+_, err = client.UpsertSite(ctx, "site-london-01", novin.SiteContextRequest{
+    SiteName:      "London Logistics Hub",
+    ExpectedHours: "Mon-Fri 07:00-19:00",
+    Timezone:      "Europe/London",
+    Keyholders: []novin.KeyholderContact{
+        {Name: "Sarah Patel", Phone: "+447700900123", Role: "primary_keyholder", Priority: 1},
+    },
+    WebhookURL: "https://arc.example/webhooks/novin/site-london-01",
+})
+
+intent, err := client.UploadMediaBytes(ctx, jpegBytes, "image/jpeg", &novin.UploadMediaOptions{
+    DataRegion: "eu",
+})
+verdict, err := client.Ingest(ctx, novin.IngestEventRequest{
+    BrandID:      "harbor",
+    Site:         &novin.SitePlacement{SiteID: "site-london-01", CameraID: "cam-north-gate"},
+    MediaRefs:    []string{intent.MediaRef},
+    ExternalRef:  "sandbox_alert",
+    SourceSystem: "arc-vms",
+    Alarm:        &novin.AlarmContext{AlarmCode: "BA", EventType: "perimeter_intrusion", ArmedState: "armed"},
+    CallbackURL:  "https://arc.example/webhooks/novin/alarms/sandbox_alert",
+    HeadlessMode: novin.BoolPtr(true),
+})
+// brandID is required on GET /api/v1/incidents
+recent, err := client.ListIncidents(ctx, "harbor", 20)
+```
+
+### curl
+```bash
+curl -X POST https://api.novin.uk/api/v1/ingest \
+  -H "Authorization: Bearer nvn_test_your_sandbox_key" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "brand_id": "harbor",
+    "site": {"site_id": "site-london-01", "camera_id": "cam-north-gate"},
+    "media_refs": ["med_01J9Z4K8W2B7X9M2P4Q6R8T0V2"],
+    "external_ref": "sandbox_alert",
+    "source_system": "arc-vms",
+    "alarm": {"alarm_code": "BA", "event_type": "perimeter_intrusion", "armed_state": "armed"},
+    "callback_url": "https://arc.example/webhooks/novin/alarms/sandbox_alert",
+    "headless_mode": true
+  }'
+```
+
+## Next Steps
+
+- [End-to-End Alarm Flow, Site Context, Keyholders & Payloads](./alarm-flow-and-payloads.mdx)
+- [Authentication & Enterprise Provisioning](./authentication.mdx)
+- [Webhooks, Unified SSE & Headless BMS Routing](./webhooks-and-sse.mdx)
+- [Operator Steering & Opt-In UI Bridge](./investigations-and-ui-bridge.mdx)
+- [Camera & Media Tool Provider Bridge](./camera-tool-provider.mdx)
+- [Back to Overview](../index.mdx)

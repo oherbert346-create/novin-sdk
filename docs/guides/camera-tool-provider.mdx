@@ -1,0 +1,159 @@
+---
+title: Camera & Media Tool Provider Bridge
+description: Direct presigned media uploads and turnkey NovinCameraBridge / AsyncCameraBridge / CameraBridge local-RTSP fulfillment.
+---
+
+# Camera & Media Tool Provider Bridge
+
+External VMS and BMS integrators can supply trigger snapshots, recorded clips, camera metadata, and optional PTZ directly to Novin Cloud while keeping all RTSP streams and camera credentials inside their local network.
+
+## Security Model: Local RTSP Credentials
+
+Raw RTSP URLs, camera usernames, and passwords **never** leave your site network. Registration (`PUT /api/v1/integrations/provider`) rejects any `rtsp_url`, `password`, or credential-bearing URL with `HTTP 422`. Your connector registers only camera IDs, names, zones, and supported tools (`camera.list`, `camera.still`, `camera.clip`, `camera.ptz`).
+
+## Direct Presigned Media Uploads
+
+Avoid sending multi-MB base64 payloads through API memory:
+
+```python
+media_ref = client.media.upload_bytes(jpeg_bytes, content_type="image/jpeg", data_region="eu")
+verdict = client.ingest.submit({
+    "brand_id": "harbor",
+    "site": {"site_id": "site-london-01", "camera_id": "cam-north-gate"},
+    "media_refs": [media_ref],
+    "source_system": "arc-vms",
+    "headless_mode": True,
+})
+```
+
+Allowed MIME types: `image/jpeg`, `image/png` (max 10 MiB), and `video/mp4` (max 50 MiB). All uploads are magic-byte verified and tenant-isolated. Never attach `Authorization: Bearer` headers to the presigned `upload_url`.
+
+## Turnkey 24/7 Self-Healing Camera Bridges (Recommended)
+
+Rather than wiring registration, heartbeat timers, SSE reconnect loops, presigned uploads, tool-result submission, and UI directive validation by hand, use the built-in turnkey bridge in your SDK:
+
+- **C# (`NovinCameraBridge`)** — multi-targets **`.NET 8.0`** (zero NuGet deps) and **`netstandard2.0`** (**`.NET Framework 4.7.2 / 4.8`** Windows VMS & ARC hosts)
+- **Python (`AsyncCameraBridge`)** — async bridge for `AsyncNovinClient`
+- **TypeScript (`CameraBridge`)** — zero-dependency Node.js `>=20` bridge
+- **Go (`CameraBridge`)** — zero-dependency Go `>=1.22` stdlib bridge (`NewCameraBridge`)
+
+Every turnkey bridge across all 4 SDKs is hardened for **unattended 24/7 ARC / VMS operation** and automatically:
+1. Validates camera descriptors locally (blocking any accidental `rtsp://` URLs or embedded credentials before network I/O) and registers site cameras via `PUT /api/v1/integrations/provider` (plus optional `1–4` camera UI capabilities via `PUT /api/v1/integrations/capabilities`).
+2. Maintains liveness heartbeats (`POST /api/v1/integrations/provider/heartbeat`) before `heartbeat_ttl_sec` expires — and **self-heals automatically on heartbeat `404`**: if a prolonged site ISP outage or cloud failover evicts the provider registration, the next heartbeat `404` automatically re-runs `PUT /api/v1/integrations/provider` (and re-applies UI capabilities if enabled) with zero manual intervention.
+3. Holds an **unlimited-reconnect 24/7 resumable SSE stream** (`max_reconnects = -1` / `MaxReconnects = -1` by default) against `GET /api/v1/incidents/stream`, preserving `Last-Event-ID`, backing off with jitter on drops and transient `429`/`502`/`503`/`504` responses, and failing fast on `3xx`/`401`/`403`/`404`/`422`.
+4. Captures requested local snapshots/clips via your callback within `deadline_ms`, uploads raw bytes over presigned `PUT` (without attaching Bearer tokens), and replies via `POST /api/v1/integrations/tool-results/{call_id}` (reporting structured `status: "error"` on camera timeouts or local capture failures).
+5. Validates incoming `ui.directive` / `ui.suggest` events (enforcing the `1–4` camera cap and blocking human-only dispositions) before dispatching to your UI handler.
+
+### C# (`NovinCameraBridge` — `.NET 8` & `.NET Framework 4.7.2/4.8`)
+```csharp
+using Novin.Sdk;
+
+await using var bridge = new NovinCameraBridge(client, new CameraBridgeOptions(
+    SiteId: "site-london-01",
+    IntegrationId: "arc-connector-01",
+    Cameras: new[]
+    {
+        new CameraDescriptor("cam-north-gate", "North Gate", Zone: "perimeter"),
+        new CameraDescriptor("cam-east-dock", "East Loading Dock", Zone: "loading")
+    },
+    Capabilities: new[] { "camera.list", "camera.still", "camera.clip" },
+    EnableUiBridge: true,
+    MaxCamerasOnScreen: 4
+));
+
+bridge.OnSnapshotRequested = async (req, ct) => await CaptureLocalJpegAsync(req.CameraId, ct);
+bridge.OnClipRequested = async (req, ct) => await ExportLocalMp4Async(req.CameraId, req.DurationSec, ct);
+bridge.OnUiDirective = async (dir, ct) => await OpenOperatorCamerasAsync(dir.CameraIds, ct);
+
+await bridge.RunAsync(cancellationToken);
+```
+
+### Python (`AsyncCameraBridge`)
+```python
+from novin_sdk import AsyncCameraBridge, AsyncNovinClient
+
+async with AsyncNovinClient("https://api.novin.uk", api_key=os.environ["NOVIN_API_KEY"]) as client:
+    bridge = AsyncCameraBridge(
+        client,
+        site_id="site-london-01",
+        integration_id="milestone-xprotect-01",
+        cameras=[{"camera_id": "cam-north-gate", "name": "North Gate", "zone": "perimeter"}],
+        capabilities=["camera.list", "camera.still", "camera.clip"],
+        on_snapshot=capture_local_jpeg,
+        on_clip=capture_local_mp4,
+        on_ui_directive=open_operator_cameras,
+        enable_ui_bridge=True,
+        max_cameras_on_screen=4,
+    )
+    await bridge.run()
+```
+
+### TypeScript (`CameraBridge`)
+```ts
+import { CameraBridge, NovinClient } from "@novin/sdk";
+
+const bridge = new CameraBridge(client, {
+  siteId: "site-london-01",
+  integrationId: "nx-witness-01",
+  cameras: [{ camera_id: "cam-north-gate", name: "North Gate", zone: "perimeter" }],
+  capabilities: ["camera.list", "camera.still", "camera.clip"],
+  enableUiBridge: true,
+  maxCamerasOnScreen: 4,
+  onSnapshot: async (req) => captureLocalJpeg(req.camera_id),
+  onClip: async (req) => captureLocalMp4(req.camera_id),
+  onUiDirective: async (dir) => openOperatorCameras(dir.camera_ids),
+});
+
+await bridge.run(abortController.signal);
+```
+
+### Go (`CameraBridge`)
+```go
+bridge, err := novin.NewCameraBridge(client, novin.CameraBridgeOptions{
+	SiteID:        "site-london-01",
+	IntegrationID: "arc-connector-01",
+	Cameras: []novin.CameraMetadata{
+		{CameraID: "cam-north-gate", Name: "North Gate", Zone: "perimeter"},
+	},
+	Capabilities: []string{"camera.list", "camera.still", "camera.clip"},
+	UICapabilities: &novin.UICapabilitiesRequest{
+		IntegrationID:      "arc-connector-01",
+		Enabled:            true,
+		MaxCamerasOnScreen: 4,
+		Actions:            []string{"open_cameras", "open_investigation_panel", "show_suggestion"},
+	},
+	OnCaptureStill: func(ctx context.Context, req novin.ToolRequestPayload) (*novin.ToolCaptureResult, error) {
+		jpg, err := captureLocalJpeg(ctx, req.CameraID)
+		if err != nil {
+			return nil, err
+		}
+		return &novin.ToolCaptureResult{Bytes: jpg, ContentType: "image/jpeg"}, nil
+	},
+	OnUIDirective: func(ctx context.Context, dir novin.UIDirectivePayload) error {
+		return openOperatorCameras(ctx, dir.CameraIDs)
+	},
+})
+if err != nil {
+	log.Fatal(err)
+}
+
+// Defaults to unlimited 24/7 SSE reconnects and auto re-registers if heartbeat returns 404.
+if err := bridge.Run(ctx); err != nil {
+	log.Fatal(err)
+}
+```
+
+## Low-Level Protocol Flow
+
+If implementing a custom bridge directly against REST + SSE:
+1. Register site cameras via `PUT /api/v1/integrations/provider` (returns `{"provider": {...}, "supported_tools": [...]}`) and maintain liveness via `POST /api/v1/integrations/provider/heartbeat` (returns `{"ok": true, "provider": {...}}`).
+2. Inspect active registrations via `GET /api/v1/integrations/provider` (returns `{"brand_id": "...", "count": 1, "providers": [...]}`).
+3. Subscribe to `GET /api/v1/incidents/stream?events=tool.request` with a `media:provide`-scoped credential.
+4. On each `tool.request`, capture the requested frame or clip locally over RTSP/VMS API, `PUT` the bytes directly to the short-lived `upload_url`, and reply via `POST /api/v1/integrations/tool-results/{call_id}` with `{status: "ok", media_ref, captured_at}`.
+
+## Related Guides
+
+- [5-Minute Quickstart](./quickstart.mdx)
+- [Webhooks, Unified SSE & Headless BMS Routing](./webhooks-and-sse.mdx)
+- [Operator Steering & Opt-In UI Bridge](./investigations-and-ui-bridge.mdx)
+- [Back to Overview](../index.mdx)

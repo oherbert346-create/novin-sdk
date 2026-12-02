@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+
+# TypeScript / Node.js
+node_modules/
+dist/
+*.tgz
+
+# C# / .NET
+bin/
+obj/
+
+# Local secrets & OS files
+.env
+.env.*
+*.pem
+.DS_Store

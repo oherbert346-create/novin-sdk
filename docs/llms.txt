@@ -1,0 +1,26 @@
+# Novin VMS Integration Surface & SDKs (github.com/oherbert346-create/novin-sdk)
+
+> Closed-access Enterprise VMS, BMS, and ARC integration API (14 paths / 17 operations) and thin SDKs for C# (.NET 8 + .NET Framework 4.7.2/4.8 netstandard2.0), Python, TypeScript, and Go.
+> Credentials (`nvn_live_...`, `nvn_test_...`) are provisioned by Novin for paying enterprise customers and vetted VMS partners (`mailto:info@novin.uk?subject=Novin%20VMS%20Integration%20Access`), never self-serve.
+
+## Base URLs & Specs
+- Production API: `https://api.novin.uk`
+- Staging API: `https://staging-api.novin.uk`
+- VMS Docs Portal: `https://novin.uk/docs`
+- SDK Repository: `https://github.com/oherbert346-create/novin-sdk`
+- Static API Reference: [`./reference.html`](./reference.html)
+- OpenAPI 3.1 Spec: [`./openapi/novin-v1.openapi.json`](./openapi/novin-v1.openapi.json)
+
+## Guides
+- [Developer Overview](./index.mdx): Architecture, Novin Hub vs. VMS SDK, autonomous operational flow, and GitHub-direct SDK installs.
+- [Quickstart (C#, Python, TypeScript, Go, curl)](./guides/quickstart.mdx): Onboard site context, upload presigned media, submit an alarm using a provisioned `nvn_test_` key, and run `NovinCameraBridge`.
+- [End-to-End Alarm Flow, Site Context, Keyholders & Payloads](./guides/alarm-flow-and-payloads.mdx): Visual architecture, sequence, and routing flow diagrams, required-vs-recommended-vs-flexible contract matrix, persisted (`PUT /api/v1/sites/{site_id}`) vs. per-event (`POST /api/v1/ingest`) keyholder telephone routing, structured `alarm` + `callback_url`, `escalation.keyholders`, and complete JSON payloads.
+- [Authentication & Enterprise Provisioning](./guides/authentication.mdx): `nvn_live_` vs `nvn_test_`, least-privilege VMS scopes (`ingest:write`, `incidents:read`, `incidents:steer`, `sites:read`, `sites:write`, `ui:bridge`, `media:provide`), and `allowed_site_ids` isolation.
+- [Webhooks, Unified SSE & Headless BMS Routing](./guides/webhooks-and-sse.mdx): Push-first delivery with `X-Novin-Signature-256` dual-HMAC verification and `Last-Event-ID` SSE streaming.
+- [Operator Steering & Opt-In UI Bridge](./guides/investigations-and-ui-bridge.mdx): Single-call operator case steering (`POST /api/v1/incidents/{incident_id}/steer`) and 1–4 camera opt-in UI directives.
+- [Camera & Media Tool Provider Bridge](./guides/camera-tool-provider.mdx): Presigned direct media uploads and turnkey `NovinCameraBridge` (C#), `AsyncCameraBridge` (Python), and `CameraBridge` (TypeScript) local-RTSP fulfillment.
+- [Errors, Rate Limits, Idempotency & Sandbox](./guides/errors-and-idempotency.mdx): Universal `Idempotency-Key`, sliding-window rate limits, RFC 7807 `application/problem+json`, and deterministic sandbox triggers.
+- [Changelog & Versioning](./guides/changelog.mdx): Public API and SDK release notes and stability guarantees.
+
+## Full Documentation
+- [llms-full.txt](./llms-full.txt)

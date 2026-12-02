@@ -1,0 +1,61 @@
+---
+title: Novin VMS, BMS & ARC Integration Documentation
+description: Integrate enterprise VMS, BMS, and ARC platforms with Novin Cloud using thin SDKs for C# (.NET 8 + netstandard2.0), Python, TypeScript, and Go.
+---
+
+# Novin VMS, BMS & ARC Integration Documentation
+
+Integrate physical security systems with **Novin Cloud** (`https://api.novin.uk`) using the closed-access **Enterprise VMS Integration Surface** (**14 paths / 17 operations**) and thin official clients for C# (`.NET 8` + `.NET Framework 4.7.2/4.8` `netstandard2.0`), Python, TypeScript, and Go.
+
+> **Commercial Access Notice**: Novin is closed-source commercial security software. This documentation and the companion thin SDKs cover only the client integration bridge—exposing zero proprietary AI/VLM logic, prompts, detection models, or backend source code. Integration credentials (`nvn_live_` and `nvn_test_`) are provisioned directly by Novin for paying enterprise customers and vetted VMS/ARC partners ([info@novin.uk](mailto:info@novin.uk?subject=Novin%20VMS%20Integration%20Access)). All endpoints fail closed (`401`) without provisioned keys.
+
+## Official Thin SDKs (GitHub Direct Install)
+
+Install directly from [`oherbert346-create/novin-sdk`](https://github.com/oherbert346-create/novin-sdk) (no external package registry wait required):
+
+| Language | Runtime | GitHub-Direct Install |
+|---|---|---|
+| **C# (`Novin.Sdk`)** *(Windows VMS / ARC)* | **`.NET 8.0`** *(zero NuGet deps)* + **`netstandard2.0`** *(`.NET Framework 4.7.2 / 4.8`)* | `git clone https://github.com/oherbert346-create/novin-sdk.git` then `dotnet add reference novin-sdk/csharp/Novin.Sdk/Novin.Sdk.csproj` |
+| **Python (`novin-sdk`)** | `Python >= 3.11` | `pip install "novin-sdk @ git+https://github.com/oherbert346-create/novin-sdk.git#subdirectory=python"` |
+| **TypeScript / Node.js (`@novin/sdk`)** | `Node.js >= 20` (zero runtime deps) | `git clone https://github.com/oherbert346-create/novin-sdk.git && npm install ./novin-sdk/typescript` |
+| **Go (`novin-sdk/go`)** | `Go >= 1.22` (stdlib only) | `go get github.com/oherbert346-create/novin-sdk/go@v1.0.0` |
+
+## Deployment Models
+
+1. **Novin Hub (LAN Appliance)**: One-line site daemon running beside Milestone XProtect, Nx Witness, Genetec, Immix, ONVIF, or RTSP recorders over outbound HTTPS 443.
+2. **Novin VMS SDK (Native Plugin)**: Embed Novin directly into your VMS plugin, BMS rules engine, or ARC monitoring queue with presigned media uploads, the turnkey **`NovinCameraBridge`** / **`AsyncCameraBridge`** / **`CameraBridge`**, signed webhooks, and Unified SSE.
+
+## Autonomous VMS Operational Flow
+
+Novin's autonomous verification pipeline owns multi-camera execution internally, exposing site context & keyholder onboarding, clean Action Case verdicts with escalation routing, single-call operator steering, a local-RTSP camera tool bridge, and opt-in `1–4` camera UI directives:
+
+0. **Site Context, Keyholders & Standing Output URLs**: Persist operating hours (`expected_hours`, `timezone`), operational `brief`, `site_policies`, `known_benign_patterns`, `response_policy`, prioritized `keyholders[]` (E.164 phone numbers), and standing `webhook_url` / `destinations[]` via `PUT /api/v1/sites/{site_id}` (`sites:write`; inspect via `GET /api/v1/sites/{site_id}`, `sites:read`).
+1. **Trigger & Presigned Media**: Mint a short-lived upload URL (`POST /api/v1/media/upload-url`), `PUT` raw JPEG/PNG (`<=10 MiB`) or MP4 (`<=50 MiB`) bytes directly to storage, and submit the alarm via `POST /api/v1/ingest` (`brand_id`, `site`, `media_refs`, `alarm`, optional per-event `keyholders`, optional `callback_url`, `source_system`, and `Idempotency-Key`).
+2. **Turnkey Local-RTSP Camera Bridge**: Run **`NovinCameraBridge`** (C# `.NET 8` + `.NET Framework 4.7.2/4.8`), **`AsyncCameraBridge`** (Python), **`CameraBridge`** (TypeScript), or **`CameraBridge`** (Go) to register site cameras via `PUT /api/v1/integrations/provider` (keeping RTSP URLs and credentials strictly local), maintain liveness via `POST /api/v1/integrations/provider/heartbeat`, and fulfill live `tool.request` events via `POST /api/v1/integrations/tool-results/{call_id}`.
+3. **Action Case & Escalation Writeback**: Receive verified verdicts with matched `escalation.keyholders` and `escalation.recommended_action` push-first via `X-Novin-Signature-256` dual-HMAC webhooks (standing site `webhook_url` and/or per-event `callback_url`) or resumable `GET /api/v1/incidents/stream` SSE (`Last-Event-ID`). Use `headless_mode: true` for silent BMS/ARC routing.
+4. **Opt-In VMS UI Bridge (1–4 Cameras)**: Configure `PUT /api/v1/integrations/capabilities` (`ui:bridge`) to surface `ui.directive` camera layouts strictly bounded to `1..4` cameras.
+5. **Single-Call Operator Steering**: Operators send guidance and up to 4 optional focus `camera_ids` to an active case via `POST /api/v1/incidents/{incident_id}/steer` (`incidents:steer`). Final alarm dispositions (`resolve`, `dismiss`, `escalate`, `acknowledge`) remain strictly human-only.
+
+## Environments & Specifications
+
+| Resource | Location |
+|---|---|
+| **Production API (EU/UK)** | `https://api.novin.uk` |
+| **Staging API (EU/UK)** | `https://staging-api.novin.uk` |
+| **Novin.uk VMS Portal** | [`https://novin.uk/docs`](https://novin.uk/docs) |
+| **Static API Reference (HTML)** | [`./reference.html`](./reference.html) |
+| **OpenAPI 3.1 Specification** | [`./openapi/novin-v1.openapi.json`](./openapi/novin-v1.openapi.json) |
+| **AI Assistant Index** | [`./llms.txt`](./llms.txt) · [`./llms-full.txt`](./llms-full.txt) |
+| **SDK Repository** | [`https://github.com/oherbert346-create/novin-sdk`](https://github.com/oherbert346-create/novin-sdk) |
+| **Enterprise Integration Access** | [`info@novin.uk`](mailto:info@novin.uk?subject=Novin%20VMS%20Integration%20Access) |
+
+## Guides
+
+- **[5-Minute Quickstart](./guides/quickstart.mdx)** — Onboard site context, upload presigned media, submit your first deterministic sandbox event, and launch `NovinCameraBridge`.
+- **[End-to-End Alarm Flow, Site Context, Keyholders & Payloads](./guides/alarm-flow-and-payloads.mdx)** — Visual architecture, sequence, and routing flow diagrams, required-vs-recommended-vs-flexible contract matrix, keyholder telephone passing, and complete JSON payloads.
+- **[Authentication & Enterprise Provisioning](./guides/authentication.mdx)** — `nvn_live_` vs `nvn_test_`, least-privilege VMS scopes, and zero-oracle site isolation.
+- **[Webhooks, Unified SSE & Headless BMS Routing](./guides/webhooks-and-sse.mdx)** — Verify `X-Novin-Signature-256` dual-HMAC headers and subscribe to resumable SSE streams.
+- **[Operator Steering & Opt-In UI Bridge](./guides/investigations-and-ui-bridge.mdx)** — Steer active cases via `POST /api/v1/incidents/{incident_id}/steer` and enable 1–4 camera UI directives.
+- **[Camera & Media Tool Provider Bridge](./guides/camera-tool-provider.mdx)** — Presigned direct uploads and turnkey `NovinCameraBridge` / `AsyncCameraBridge` / `CameraBridge` local-RTSP fulfillment.
+- **[Errors, Rate Limits, Idempotency & Sandbox](./guides/errors-and-idempotency.mdx)** — Handle RFC 7807 errors, `Idempotency-Key`, and deterministic sandbox triggers.
+- **[Changelog & Versioning](./guides/changelog.mdx)** — Public API stability policy and `v1.0.0` release notes.

@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#070908" />
+    <title>Novin Enterprise VMS API Reference — novin.uk</title>
+    <meta
+      name="description"
+      content="Closed-access Enterprise VMS, BMS, and ARC integration API reference for Novin Cloud (14 paths / 17 operations)."
+    />
+    <style>
+      :root {
+        --bg-obsidian: #070908;
+        --bg-panel: #0e110f;
+        --bg-elevated: #141815;
+        --bg-rail: #0b0e0c;
+        --border-hairline: rgba(255, 255, 255, 0.08);
+        --border-active: rgba(255, 255, 255, 0.18);
+        --text-bone: #eceee9;
+        --text-slate: #9aa29a;
+        --text-muted: #636b64;
+        --sig-green: #4cc27e;
+        --sig-amber: #e6a23c;
+        --sig-red: #ef5a50;
+        --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        background: var(--bg-obsidian);
+        color: var(--text-bone);
+        font-family: var(--font-sans);
+        line-height: 1.55;
+        -webkit-font-smoothing: antialiased;
+      }
+      a { color: inherit; text-decoration: none; }
+      .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+      .bg-grid {
+        background-image:
+          linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+        background-size: 64px 64px;
+      }
+      .wrap { max-width: 1320px; margin: 0 auto; padding: 0 20px; }
+      header.topbar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: rgba(7, 9, 8, 0.92);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      .topbar-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 12px 0;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        font-size: 12px;
+      }
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: var(--sig-green);
+        display: inline-block;
+      }
+      .nav-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+      }
+      .btn-outline {
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(255, 255, 255, 0.05);
+        color: var(--text-bone);
+        padding: 6px 12px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      .btn-outline:hover { border-color: rgba(255, 255, 255, 0.34); }
+      .btn-primary {
+        background: var(--text-bone);
+        color: var(--bg-obsidian);
+        padding: 6px 14px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      .btn-primary:hover { background: #ffffff; }
+      .hero {
+        padding: 48px 0 36px;
+        border-bottom: 1px solid var(--border-hairline);
+      }
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: var(--bg-panel);
+        padding: 4px 10px;
+        border-radius: 4px;
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--sig-amber);
+      }
+      h1 {
+        margin: 14px 0 10px;
+        font-size: clamp(2rem, 3.6vw, 3rem);
+        line-height: 1.08;
+        letter-spacing: -0.03em;
+      }
+      .lead {
+        max-width: 780px;
+        color: var(--text-slate);
+        font-size: 15.5px;
+        margin: 0;
+      }
+      .meta-grid {
+        margin-top: 24px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 12px;
+      }
+      .cmd-frame {
+        position: relative;
+        background: var(--bg-panel);
+        border: 1px solid var(--border-hairline);
+        border-radius: 6px;
+      }
+      .cmd-frame::before, .cmd-frame::after {
+        content: "";
+        position: absolute;
+        width: 8px;
+        height: 8px;
+        pointer-events: none;
+      }
+      .cmd-frame::before {
+        top: -1px; left: -1px;
+        border-top: 1px solid rgba(255, 255, 255, 0.32);
+        border-left: 1px solid rgba(255, 255, 255, 0.32);
+      }
+      .cmd-frame::after {
+        bottom: -1px; right: -1px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.32);
+        border-right: 1px solid rgba(255, 255, 255, 0.32);
+      }
+      .meta-card { padding: 14px 16px; }
+      .meta-label {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        color: var(--text-muted);
+      }
+      .meta-val {
+        margin-top: 4px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-bone);
+      }
+      .controls {
+        margin: 28px 0 20px;
+        padding: 14px 16px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .filter-btn {
+        border: 1px solid var(--border-hairline);
+        background: var(--bg-rail);
+        color: var(--text-slate);
+        padding: 6px 10px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .filter-btn:hover { border-color: var(--border-active); color: var(--text-bone); }
+      .filter-btn.active {
+        background: var(--text-bone);
+        color: var(--bg-obsidian);
+        border-color: var(--text-bone);
+      }
+      .search-input {
+        background: var(--bg-obsidian);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        color: var(--text-bone);
+        border-radius: 4px;
+        padding: 7px 12px;
+        font-size: 12px;
+        min-width: 240px;
+      }
+      .cat-section { margin-bottom: 34px; }
+      .cat-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+        border-bottom: 1px solid var(--border-hairline);
+        padding-bottom: 8px;
+        margin-bottom: 14px;
+      }
+      .cat-header h2 { margin: 0; font-size: 20px; }
+      .cat-desc { margin: 4px 0 0; color: var(--text-slate); font-size: 13.5px; }
+      .ep-list { display: flex; flex-direction: column; gap: 12px; }
+      .ep-card { overflow: hidden; }
+      .ep-head {
+        padding: 16px 18px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .ep-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .method {
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 10.5px;
+        font-weight: 700;
+        border: 1px solid transparent;
+      }
+      .m-POST { color: var(--sig-amber); background: rgba(230, 162, 60, 0.12); border-color: rgba(230, 162, 60, 0.38); }
+      .m-GET { color: var(--sig-green); background: rgba(76, 194, 126, 0.12); border-color: rgba(76, 194, 126, 0.35); }
+      .m-PUT { color: var(--text-bone); background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.25); }
+      .ep-path { font-size: 13.5px; font-weight: 600; color: var(--text-bone); }
+      .scope-pill {
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--text-slate);
+        border-radius: 4px;
+        padding: 2px 8px;
+        font-size: 10.5px;
+      }
+      .ep-summary { margin: 6px 0 2px; font-size: 13.5px; font-weight: 600; }
+      .ep-notes { margin: 0; font-size: 12.5px; color: var(--text-slate); }
+      .json-grid {
+        display: none;
+        border-top: 1px solid var(--border-hairline);
+        background: var(--bg-obsidian);
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      }
+      .ep-card.open .json-grid { display: grid; }
+      .json-pane {
+        padding: 14px 18px;
+        border-right: 1px solid var(--border-hairline);
+      }
+      .json-pane:last-child { border-right: none; }
+      .json-title {
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        margin-bottom: 8px;
+      }
+      .json-title.req { color: var(--sig-amber); }
+      .json-title.res { color: var(--sig-green); }
+      pre {
+        margin: 0;
+        overflow-x: auto;
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        line-height: 1.5;
+        color: var(--text-bone);
+      }
+      .errors-section { margin: 40px 0 56px; overflow: hidden; }
+      table { width: 100%; border-collapse: collapse; text-align: left; }
+      th, td { padding: 11px 16px; border-bottom: 1px solid var(--border-hairline); font-size: 13px; }
+      th {
+        background: #090c0a;
+        color: var(--text-muted);
+        font-size: 10.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+      }
+      footer {
+        border-top: 1px solid var(--border-hairline);
+        padding: 26px 0 36px;
+        color: var(--text-muted);
+        font-size: 12px;
+      }
+      .footer-inner {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <a href="https://novin.uk/docs" class="brand mono">
+          <span class="dot"></span>
+          <span>NOVIN · VMS API REFERENCE</span>
+        </a>
+        <div class="nav-actions">
+          <a href="https://novin.uk/docs" class="btn-outline mono">VMS Integration Portal</a>
+          <a href="https://github.com/oherbert346-create/novin-sdk" class="btn-outline mono">GitHub SDK</a>
+          <a href="openapi/novin-v1.openapi.json" class="btn-outline mono">OpenAPI 3.1 JSON</a>
+          <a href="mailto:info@novin.uk?subject=Novin%20VMS%20Integration%20Access" class="btn-primary mono">
+            Request Access →
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero bg-grid">
+        <div class="wrap">
+          <div class="eyebrow mono">Closed-Access Enterprise VMS Surface · 14 Paths / 17 Operations</div>
+          <h1>Novin Enterprise VMS, BMS &amp; ARC API Reference</h1>
+          <p class="lead">
+            Novin is closed-source commercial software. API credentials (<code class="mono">nvn_live_...</code> and
+            <code class="mono">nvn_test_...</code>) are provisioned exclusively by Novin for paying enterprise customers
+            and vetted VMS partners, never self-serve, and expose zero proprietary AI/VLM logic or internal models.
+          </p>
+          <div class="meta-grid">
+            <div class="cmd-frame meta-card">
+              <div class="meta-label mono">Production Base URL</div>
+              <div class="meta-val mono">https://api.novin.uk</div>
+            </div>
+            <div class="cmd-frame meta-card">
+              <div class="meta-label mono">Staging Base URL</div>
+              <div class="meta-val mono">https://staging-api.novin.uk</div>
+            </div>
+            <div class="cmd-frame meta-card">
+              <div class="meta-label mono">RTSP &amp; Media Security</div>
+              <div class="meta-val">Presigned PUT + Local Tool Bridge</div>
+            </div>
+            <div class="cmd-frame meta-card">
+              <div class="meta-label mono">Operator Control</div>
+              <div class="meta-val">1–4 Camera Cap · Human Dispositions</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="wrap">
+        <div class="cmd-frame controls">
+          <div id="category-filters" class="filters"></div>
+          <input
+            id="endpoint-search"
+            type="search"
+            class="search-input mono"
+            placeholder="Filter path, scope, or tag..."
+            aria-label="Filter endpoints"
+          />
+        </div>
+
+        <div id="api-catalog"></div>
+
+        <section class="cmd-frame errors-section">
+          <div style="padding: 13px 16px; border-bottom: 1px solid rgba(255,255,255,0.08); background: #0b0e0c;">
+            <span class="mono" style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em;">
+              RFC 7807 Error Catalog (application/problem+json)
+            </span>
+          </div>
+          <div style="overflow-x: auto;">
+            <table>
+              <thead>
+                <tr class="mono">
+                  <th>Status</th>
+                  <th>Problem</th>
+                  <th>Cause</th>
+                  <th>Remediation</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono" style="color: var(--sig-red); font-weight: 700;">401</td>
+                  <td><strong>Unauthorized</strong></td>
+                  <td style="color: var(--text-slate);">Missing, expired, or revoked Bearer credential.</td>
+                  <td style="color: var(--text-slate);">Verify Authorization: Bearer nvn_live_... or contact Novin Enterprise Support.</td>
+                </tr>
+                <tr>
+                  <td class="mono" style="color: var(--sig-red); font-weight: 700;">403</td>
+                  <td><strong>Forbidden (scope_denied)</strong></td>
+                  <td style="color: var(--text-slate);">Provisioned credential lacks the required VMS scope.</td>
+                  <td style="color: var(--text-slate);">Request an updated key profile from Novin Enterprise Support.</td>
+                </tr>
+                <tr>
+                  <td class="mono" style="color: var(--sig-red); font-weight: 700;">404</td>
+                  <td><strong>Not Found</strong></td>
+                  <td style="color: var(--text-slate);">Resource not found or outside allowed_site_ids.</td>
+                  <td style="color: var(--text-slate);">Verify site_id and resource ID; cross-site lookups return 404.</td>
+                </tr>
+                <tr>
+                  <td class="mono" style="color: var(--sig-red); font-weight: 700;">409</td>
+                  <td><strong>Conflict</strong></td>
+                  <td style="color: var(--text-slate);">Idempotency-Key reused with different body or in-flight duplicate.</td>
+                  <td style="color: var(--text-slate);">Use a fresh UUIDv4 per distinct request or honor Retry-After: 1.</td>
+                </tr>
+                <tr>
+                  <td class="mono" style="color: var(--sig-red); font-weight: 700;">413</td>
+                  <td><strong>Payload Too Large</strong></td>
+                  <td style="color: var(--text-slate);">Media exceeds 10 MiB (image) or 50 MiB (MP4 clip).</td>
+                  <td style="color: var(--text-slate);">Use POST /api/v1/media/upload-url for direct presigned upload.</td>
+                </tr>
+                <tr>
+                  <td class="mono" style="color: var(--sig-red); font-weight: 700;">415</td>
+                  <td><strong>Unsupported Media Type</strong></td>
+                  <td style="color: var(--text-slate);">Magic bytes or MIME type failed validation.</td>
+                  <td style="color: var(--text-slate);">Send valid image/jpeg, image/png, or video/mp4 bytes.</td>
+                </tr>
+                <tr>
+                  <td class="mono" style="color: var(--sig-red); font-weight: 700;">429</td>
+                  <td><strong>Too Many Requests</strong></td>
+                  <td style="color: var(--text-slate);">Sliding-window rate limit or concurrent SSE stream cap exceeded.</td>
+                  <td style="color: var(--text-slate);">Honor Retry-After and X-RateLimit-Reset with exponential backoff.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer>
+      <div class="wrap footer-inner">
+        <span>© 2026 Novin Technologies Ltd. Closed-source commercial VMS integration platform.</span>
+        <span class="mono">info@novin.uk · https://novin.uk/docs</span>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        var CATEGORIES = [
+          {
+            id: "site-context-keyholders",
+            tag: "Site Context & Keyholders",
+            desc: "Persist per-site operating hours, natural-language brief, benign patterns, response policies, keyholder telephone rosters, and standing output webhook destinations.",
+            endpoints: [
+              {
+                method: "PUT",
+                path: "/api/v1/sites/{site_id}",
+                scope: "sites:write",
+                summary: "Upsert Site Context, Keyholders & Output URL",
+                notes: "Upserts operating hours, brief, policies, up to 10 prioritized keyholders (E.164 phone; top 2 sync into verification context), response_policy, standing webhook_url, and up to 8 destinations[].",
+                req: '{\n  "site_name": "London Logistics Hub",\n  "site_type": "warehouse",\n  "expected_hours": "Mon-Fri 07:00-19:00",\n  "timezone": "Europe/London",\n  "brief": "Fenced distribution yard; no pedestrian presence after 20:00.",\n  "known_benign_patterns": ["Scheduled waste truck Tuesdays 03:00-03:30"],\n  "response_policy": {"after_hours_people": "alert", "wildlife": "suppress", "loiter_minutes": 3},\n  "keyholders": [\n    {\n      "name": "Sarah Patel",\n      "phone": "+447700900123",\n      "role": "primary_keyholder",\n      "priority": 1,\n      "notify_on": ["alert"],\n      "channels": ["phone", "sms"],\n      "notes": "Confirm site passphrase before dispatch."\n    }\n  ],\n  "webhook_url": "https://arc.example/webhooks/novin/site-london-01"\n}',
+                res: '{\n  "site_id": "site-london-01",\n  "brand_id": "harbor",\n  "site_name": "London Logistics Hub",\n  "site_type": "warehouse",\n  "expected_hours": "Mon-Fri 07:00-19:00",\n  "timezone": "Europe/London",\n  "brief": "Fenced distribution yard; no pedestrian presence after 20:00.",\n  "known_benign_patterns": ["Scheduled waste truck Tuesdays 03:00-03:30"],\n  "response_policy": {"after_hours_people": "alert", "wildlife": "suppress", "loiter_minutes": 3},\n  "keyholders": [\n    {\n      "name": "Sarah Patel",\n      "phone": "+447700900123",\n      "role": "primary_keyholder",\n      "priority": 1,\n      "notify_on": ["alert"],\n      "channels": ["phone", "sms"],\n      "email": "",\n      "notes": "Confirm site passphrase before dispatch."\n    }\n  ],\n  "webhook_url": "https://arc.example/webhooks/novin/site-london-01",\n  "webhook_verified": true,\n  "needs_context": false,\n  "updated_at": "2026-12-01T02:00:00Z"\n}'
+              },
+              {
+                method: "GET",
+                path: "/api/v1/sites/{site_id}",
+                scope: "sites:read",
+                summary: "Get Site Context & Keyholders",
+                notes: "Retrieves persisted site context, operating hours, rules, contractors, keyholder telephone roster, response policy, and standing webhook destinations (returns 404 outside allowed_site_ids).",
+                req: null,
+                res: '{\n  "site_id": "site-london-01",\n  "brand_id": "harbor",\n  "site_name": "London Logistics Hub",\n  "expected_hours": "Mon-Fri 07:00-19:00",\n  "timezone": "Europe/London",\n  "brief": "Fenced distribution yard; no pedestrian presence after 20:00.",\n  "keyholders": [{"name": "Sarah Patel", "phone": "+447700900123", "role": "primary_keyholder", "priority": 1, "notify_on": ["alert"], "channels": ["phone", "sms"]}],\n  "webhook_url": "https://arc.example/webhooks/novin/site-london-01",\n  "webhook_verified": true,\n  "needs_context": false\n}'
+              }
+            ]
+          },
+          {
+            id: "alarms-ingest",
+            tag: "Alarms & Ingest",
+            desc: "Submit VMS/BMS/ARC alarm triggers with presigned media references, structured alarm metadata, optional per-event keyholders, and callback URLs.",
+            endpoints: [
+              {
+                method: "POST",
+                path: "/api/v1/ingest",
+                scope: "ingest:write",
+                summary: "Submit Alarm Event & Media",
+                notes: "Requires brand_id and site placement. Supports structured alarm metadata, per-event keyholders[] override, per-event callback_url / deliver_to[], Idempotency-Key (UUIDv4), and headless_mode: true.",
+                req: '{\n  "brand_id": "harbor",\n  "site": {"site_id": "site-london-01", "camera_id": "cam-north-gate", "zone": "North perimeter fence"},\n  "external_ref": "arc-alarm-90421",\n  "source_system": "arc-vms",\n  "media_refs": ["med_01J9Z4K8W2B7X9M2P4Q6R8T0V2"],\n  "alarm": {"alarm_code": "BA", "event_type": "perimeter_intrusion", "armed_state": "armed", "priority": "high", "triggered_at": "2026-12-01T02:32:28Z"},\n  "keyholders": [{"name": "Sarah Patel", "phone": "+447700900123", "role": "primary_keyholder", "priority": 1, "notify_on": ["alert"], "channels": ["phone", "sms"]}],\n  "callback_url": "https://arc.example/webhooks/novin/alarms/arc-alarm-90421",\n  "headless_mode": true\n}',
+                res: '{\n  "job_id": "job_01J9Z4K9A1C3E5G7J9M1P3R5T7",\n  "status": "completed",\n  "event": {"event_id": "evt_01J9Z4K9...", "brand_id": "harbor", "site_id": "site-london-01", "camera_id": "cam-north-gate", "external_ref": "arc-alarm-90421"},\n  "response": {"action": "alert", "threat_level": "high", "confidence": 0.94, "summary": "Unauthorized person climbed north perimeter fence after hours."},\n  "reasoning": {"decision_basis": "Confirmed after-hours perimeter breach matching site escalation policy."},\n  "escalation": {\n    "required": true,\n    "recommended_action": "escalate_keyholder",\n    "callback_url": "https://arc.example/webhooks/novin/alarms/arc-alarm-90421",\n    "keyholders": [{"name": "Sarah Patel", "phone": "+447700900123", "role": "primary_keyholder", "priority": 1, "notify_on": ["alert"], "channels": ["phone", "sms"]}]\n  }\n}'
+              },
+              {
+                method: "GET",
+                path: "/api/v1/ingest/{job_id}",
+                scope: "ingest:write | incidents:read",
+                summary: "Get Ingest Job Status",
+                notes: "Returns 404 Not Found outside key allowed_site_ids.",
+                req: null,
+                res: '{\n  "job_id": "job_01J9Z4K9A1C3E5G7J9M1P3R5T7",\n  "brand_id": "harbor",\n  "site_id": "site-london-01",\n  "camera_id": "cam-north-gate",\n  "status": "completed",\n  "response": {"action": "alert", "confidence": 0.94}\n}'
+              }
+            ]
+          },
+          {
+            id: "media",
+            tag: "Media",
+            desc: "Mint short-lived presigned PUT URLs for JPEG/PNG (<=10 MiB) or MP4 (<=50 MiB) uploads.",
+            endpoints: [
+              {
+                method: "POST",
+                path: "/api/v1/media/upload-url",
+                scope: "ingest:write | media:provide",
+                summary: "Create Presigned Media Upload URL",
+                notes: "PUT bytes to upload_url without an Authorization: Bearer header.",
+                req: '{\n  "content_type": "image/jpeg",\n  "content_length": 48210,\n  "data_region": "eu",\n  "expires_in_sec": 300\n}',
+                res: '{\n  "media_ref": "med_01J9Z4K8W2B7X9M2P4Q6R8T0V2",\n  "upload_url": "https://media-eu.novin.uk/presigned/...",\n  "method": "PUT",\n  "headers": {"Content-Type": "image/jpeg"},\n  "content_type": "image/jpeg",\n  "max_bytes": 10485760,\n  "data_region": "eu",\n  "expires_at": "2026-12-01T02:37:31Z"\n}'
+              }
+            ]
+          },
+          {
+            id: "cases-operator-steer",
+            tag: "Cases & Operator Steer",
+            desc: "Retrieve verified incident cases, sequence-ordered reconnect catch-up updates, and send single-call operator steering guidance.",
+            endpoints: [
+              {
+                method: "GET",
+                path: "/api/v1/incidents",
+                scope: "incidents:read",
+                summary: "List Cases & Verdicts",
+                notes: "Requires ?brand_id=. Supports site_id, camera_id, action, status, external_ref, since, until, limit (1..100), and cursor pagination.",
+                req: null,
+                res: '{\n  "incidents": [\n    {\n      "job_id": "job_01J9Z4K9...",\n      "event_id": "evt_01J9Z4K9...",\n      "brand_id": "harbor",\n      "site_id": "site-london-01",\n      "camera_id": "cam-north-gate",\n      "status": "completed",\n      "action": "alert"\n    }\n  ],\n  "next_cursor": null\n}'
+              },
+              {
+                method: "GET",
+                path: "/api/v1/incidents/{job_id}",
+                scope: "incidents:read",
+                summary: "Get Case & Verdict",
+                notes: "Optional ?wait_ms=0..10000 blocks briefly for a nonterminal incident to change.",
+                req: null,
+                res: '{\n  "job_id": "job_01J9Z4K9...",\n  "event_id": "evt_01J9Z4K9...",\n  "brand_id": "harbor",\n  "site_id": "site-london-01",\n  "camera_id": "cam-north-gate",\n  "status": "completed",\n  "response": {\n    "action": "alert",\n    "confidence": 0.94,\n    "observed_facts": ["Perimeter entry at 02:32:31 UTC."]\n  }\n}'
+              },
+              {
+                method: "GET",
+                path: "/api/v1/incidents/{identifier}/updates",
+                scope: "incidents:read",
+                summary: "List Case Updates",
+                notes: "Use strictly for reconnect catch-up after SSE or webhook interruption (?since_seq=N&limit=200&wait_ms=0..10000).",
+                req: null,
+                res: '{\n  "identifier": "job_01J9Z4K9...",\n  "event_id": "evt_01J9Z4K9...",\n  "latest_seq": 4,\n  "updates": [{"seq": 4, "event": "verdict.updated", "created_at": "2026-12-01T02:32:45Z", "snapshot": {"action": "alert"}}]\n}'
+              },
+              {
+                method: "POST",
+                path: "/api/v1/incidents/{incident_id}/steer",
+                scope: "incidents:steer",
+                summary: "Send Operator Guidance (Steer Case)",
+                notes: "Single-call operator steering into Novin's autonomous pipeline. Optional camera_ids is strictly bounded to max 4 cameras. Returns HTTP 202.",
+                req: '{\n  "message": "Follow subject toward bay 3 and rear fence",\n  "actor": "operator-jane",\n  "camera_ids": ["cam-bay-3", "cam-rear-fence"]\n}',
+                res: '{\n  "accepted": true,\n  "incident_id": "job_01J9Z4K9...",\n  "message_id": "msg_01J9Z4KD...",\n  "sequence": 1,\n  "delivered": "live",\n  "camera_ids": ["cam-bay-3", "cam-rear-fence"]\n}'
+              }
+            ]
+          },
+          {
+            id: "realtime-stream",
+            tag: "Real-Time Stream",
+            desc: "Unified Server-Sent Events stream with Last-Event-ID resume and 15-second keepalives.",
+            endpoints: [
+              {
+                method: "GET",
+                path: "/api/v1/incidents/stream",
+                scope: "incidents:read | ui:bridge | media:provide",
+                summary: "Stream Case & Tool Events (SSE)",
+                notes: "Emits ready, verdict.initial, verdict.updated, ui.directive, ui.suggest, and tool.request. Supports ?site_id=, ?integration_id=, ?events=, ?keepalive_sec=, and Last-Event-ID.",
+                req: null,
+                res: 'id: ev_100_2\nevent: ui.directive\ndata: {"directive_id":"uid_1","action":"open_cameras","camera_ids":["cam-north-gate","cam-rear-fence"]}'
+              }
+            ]
+          },
+          {
+            id: "vms-bridge",
+            tag: "VMS Camera & UI Bridge",
+            desc: "Opt in to 1-4 camera UI directives and fulfill local-RTSP camera tool calls.",
+            endpoints: [
+              {
+                method: "GET",
+                path: "/api/v1/integrations/capabilities",
+                scope: "ui:bridge | incidents:read",
+                summary: "Get UI Bridge Capabilities",
+                notes: "Confirms opt-in status, 1-4 camera cap, and allowed UI directive actions.",
+                req: null,
+                res: '{\n  "capabilities": {\n    "brand_id": "harbor",\n    "integration_id": "arc-connector-01",\n    "enabled": true,\n    "max_cameras_on_screen": 4,\n    "actions": ["open_cameras", "open_investigation_panel", "show_suggestion"],\n    "mirror_to_webhooks": false\n  },\n  "allowed_actions": ["open_cameras", "open_investigation_panel", "highlight_evidence", "show_suggestion"]\n}'
+              },
+              {
+                method: "PUT",
+                path: "/api/v1/integrations/capabilities",
+                scope: "ui:bridge",
+                summary: "Set UI Bridge Capabilities",
+                notes: "Hard cap 1-4 cameras on screen. Human-only dispositions (resolve, dismiss, escalate, acknowledge) are strictly rejected.",
+                req: '{\n  "integration_id": "arc-connector-01",\n  "enabled": true,\n  "max_cameras_on_screen": 4,\n  "actions": ["open_cameras", "open_investigation_panel", "highlight_evidence", "show_suggestion"],\n  "mirror_to_webhooks": false\n}',
+                res: '{\n  "capabilities": {\n    "brand_id": "harbor",\n    "integration_id": "arc-connector-01",\n    "enabled": true,\n    "max_cameras_on_screen": 4,\n    "actions": ["open_cameras", "open_investigation_panel", "highlight_evidence", "show_suggestion"],\n    "mirror_to_webhooks": false\n  },\n  "allowed_actions": ["open_cameras", "open_investigation_panel", "highlight_evidence", "show_suggestion"]\n}'
+              },
+              {
+                method: "GET",
+                path: "/api/v1/integrations/provider",
+                scope: "media:provide | incidents:read",
+                summary: "Get Camera Provider Registration",
+                notes: "Optional ?site_id= filter. Returns registered providers and online liveness status.",
+                req: null,
+                res: '{\n  "brand_id": "harbor",\n  "count": 1,\n  "providers": [\n    {\n      "id": "prov_01J9Z4K1...",\n      "brand_id": "harbor",\n      "integration_id": "milestone-xprotect-01",\n      "site_id": "site-london-01",\n      "online": true,\n      "capabilities": ["camera.list", "camera.still", "camera.clip"],\n      "cameras": [{"camera_id": "cam-north-gate", "name": "North Gate"}],\n      "camera_count": 1\n    }\n  ]\n}'
+              },
+              {
+                method: "PUT",
+                path: "/api/v1/integrations/provider",
+                scope: "media:provide",
+                summary: "Register Camera Provider",
+                notes: "Payloads containing rtsp_url or credentials are strictly rejected with HTTP 422.",
+                req: '{\n  "site_id": "site-london-01",\n  "integration_id": "milestone-xprotect-01",\n  "capabilities": ["camera.list", "camera.still", "camera.clip"],\n  "cameras": [{"camera_id": "cam-north-gate", "name": "North Gate"}],\n  "heartbeat_ttl_sec": 90\n}',
+                res: '{\n  "provider": {\n    "id": "prov_01J9Z4K1...",\n    "brand_id": "harbor",\n    "integration_id": "milestone-xprotect-01",\n    "site_id": "site-london-01",\n    "online": true,\n    "capabilities": ["camera.list", "camera.still", "camera.clip"],\n    "cameras": [{"camera_id": "cam-north-gate", "name": "North Gate"}],\n    "camera_count": 1\n  },\n  "supported_tools": ["camera.list", "camera.still", "camera.clip", "camera.ptz"]\n}'
+              },
+              {
+                method: "POST",
+                path: "/api/v1/integrations/provider/heartbeat",
+                scope: "media:provide",
+                summary: "Send Camera Provider Heartbeat",
+                notes: "Refresh camera provider liveness TTL before heartbeat_ttl_sec expires.",
+                req: '{\n  "site_id": "site-london-01",\n  "integration_id": "milestone-xprotect-01"\n}',
+                res: '{\n  "ok": true,\n  "provider": {\n    "id": "prov_01J9Z4K1...",\n    "brand_id": "harbor",\n    "integration_id": "milestone-xprotect-01",\n    "site_id": "site-london-01",\n    "online": true,\n    "last_heartbeat_at": "2026-12-01T02:33:01Z"\n  }\n}'
+              },
+              {
+                method: "POST",
+                path: "/api/v1/integrations/tool-results/{call_id}",
+                scope: "media:provide",
+                summary: "Submit Camera Tool Result",
+                notes: "Upload frame/clip via presigned PUT first, then post media_ref here (idempotent per call_id).",
+                req: '{\n  "status": "ok",\n  "media_ref": "med_01J9Z4KF...",\n  "captured_at": "2026-12-01T02:32:39Z"\n}',
+                res: '{\n  "ok": true,\n  "accepted": true,\n  "call_id": "call_01J9Z4KB...",\n  "status": "ok"\n}'
+              }
+            ]
+          },
+          {
+            id: "system",
+            tag: "System",
+            desc: "Unauthenticated service health and readiness probe.",
+            endpoints: [
+              {
+                method: "GET",
+                path: "/health",
+                scope: "public",
+                summary: "Service Health Check",
+                notes: "Unauthenticated probe.",
+                req: null,
+                res: '{\n  "status": "ok",\n  "service": "novin-api",\n  "version": "1.0.0"\n}'
+              }
+            ]
+          }
+        ];
+
+        var activeCat = "all";
+        var searchVal = "";
+        var filtersEl = document.getElementById("category-filters");
+        var catalogEl = document.getElementById("api-catalog");
+        var searchEl = document.getElementById("endpoint-search");
+
+        function esc(str) {
+          return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+        }
+
+        function renderFilters() {
+          var html = '<button type="button" class="filter-btn mono ' + (activeCat === "all" ? "active" : "") + '" data-cat="all">All (17 ops)</button>';
+          CATEGORIES.forEach(function (c) {
+            html += '<button type="button" class="filter-btn mono ' + (activeCat === c.id ? "active" : "") + '" data-cat="' + c.id + '">' + esc(c.tag) + '</button>';
+          });
+          filtersEl.innerHTML = html;
+          filtersEl.querySelectorAll("button").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              activeCat = btn.getAttribute("data-cat") || "all";
+              renderFilters();
+              renderCatalog();
+            });
+          });
+        }
+
+        function renderCatalog() {
+          var q = searchVal.trim().toLowerCase();
+          var html = "";
+          CATEGORIES.forEach(function (cat) {
+            if (activeCat !== "all" && activeCat !== cat.id) return;
+            var eps = cat.endpoints.filter(function (ep) {
+              if (!q) return true;
+              return (
+                ep.path.toLowerCase().indexOf(q) !== -1 ||
+                ep.summary.toLowerCase().indexOf(q) !== -1 ||
+                ep.scope.toLowerCase().indexOf(q) !== -1 ||
+                cat.tag.toLowerCase().indexOf(q) !== -1
+              );
+            });
+            if (!eps.length) return;
+            html += '<section class="cat-section"><div class="cat-header"><div><h2>' + esc(cat.tag) + '</h2><p class="cat-desc">' + esc(cat.desc) + '</p></div><span class="mono" style="font-size:11px;color:var(--text-muted);text-transform:uppercase;">' + eps.length + ' ' + (eps.length === 1 ? 'operation' : 'operations') + '</span></div><div class="ep-list">';
+            eps.forEach(function (ep, idx) {
+              var openCls = idx === 0 && activeCat === "all" && !q && (cat.id === "site-context-keyholders" || cat.id === "alarms-ingest") ? " open" : "";
+              html += '<article class="cmd-frame ep-card' + openCls + '">';
+              html += '<div class="ep-head"><div><div class="ep-meta">';
+              html += '<span class="method mono m-' + ep.method + '">' + ep.method + '</span>';
+              html += '<code class="ep-path mono">' + esc(ep.path) + '</code>';
+              html += '<span class="scope-pill mono">scope: ' + esc(ep.scope) + '</span>';
+              html += '</div><div class="ep-summary">' + esc(ep.summary) + '</div><p class="ep-notes">' + esc(ep.notes) + '</p></div>';
+              html += '<button type="button" class="btn-outline mono toggle-json" style="cursor:pointer;">JSON Payload</button></div>';
+              html += '<div class="json-grid">';
+              if (ep.req) {
+                html += '<div class="json-pane"><div class="json-title req mono">Request Body</div><pre>' + esc(ep.req) + '</pre></div>';
+              } else {
+                html += '<div class="json-pane"><div class="json-title mono" style="color:var(--text-muted);">Request Body</div><p class="ep-notes">No JSON body required.</p></div>';
+              }
+              html += '<div class="json-pane"><div class="json-title res mono">Response Example</div><pre>' + esc(ep.res) + '</pre></div>';
+              html += '</div></article>';
+            });
+            html += '</div></section>';
+          });
+          catalogEl.innerHTML = html || '<div class="cmd-frame" style="padding:28px;text-align:center;color:var(--text-slate);">No VMS endpoints matched "' + esc(searchVal) + '".</div>';
+          catalogEl.querySelectorAll(".toggle-json").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              var card = btn.closest(".ep-card");
+              if (card) card.classList.toggle("open");
+            });
+          });
+        }
+
+        searchEl.addEventListener("input", function (e) {
+          searchVal = e.target.value || "";
+          renderCatalog();
+        });
+
+        renderFilters();
+        renderCatalog();
+      })();
+    </script>
+  </body>
+</html>

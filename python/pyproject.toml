@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "novin-sdk"
+version = "1.0.0"
+description = "Thin Python client SDK for the closed-source Novin Cloud VMS Enterprise Integration API, operator steering, camera tool bridge, and signed webhooks."
+readme = "README.md"
+authors = [
+    { name = "Novin Technologies Ltd.", email = "info@novin.uk" },
+]
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["novin_sdk*"]

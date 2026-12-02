@@ -1,0 +1,513 @@
+{
+  "version": "1.0.0",
+  "constants": {
+    "default_tolerance_sec": 300,
+    "default_allow_legacy": false,
+    "replay_check_semantics": "Callback receives X-Novin-Delivery-Id and returns true to accept (fresh delivery) or false to reject as duplicate replay. Fail closed if callback is supplied and X-Novin-Delivery-Id is missing/empty. Invoke callback only after signature, timestamp freshness, and site/camera consistency pass.",
+    "site_camera_consistency_semantics": "When X-Novin-Site-Id or X-Novin-Camera-Id header is non-empty and the signed JSON object contains a non-empty site_id or camera_id (either under payload.event or at top-level), header and body values must match exactly."
+  },
+  "signing_vectors": [
+    {
+      "id": "sign_v1_rotated_dual",
+      "raw_body": "{\"event\":{\"event_id\":\"evt-conf-1\",\"site_id\":\"site-alpha\",\"camera_id\":\"cam-gate-1\"},\"response\":{\"action\":\"alert\",\"threat_level\":\"high\"}}",
+      "secret": "whsec_conformance_current_secret",
+      "previous_secret": "whsec_conformance_previous_secret",
+      "event_type": "verdict.ready",
+      "delivery_id": "deliv-rot-1",
+      "timestamp": 1760000000,
+      "expected_signature_256": "t=1760000000,v1=640d43ee8fb0e12abafb0b492b38dad09d0939d04c69c1fd343a876736d45c32,v1=9abe89b5c8f47a0f8b57f6f9de35d49d5b2c6f3913de68480b8909ea191809e2",
+      "expected_timestamp": "1760000000"
+    },
+    {
+      "id": "sign_v1_rotated_single",
+      "raw_body": "{\"event\":{\"event_id\":\"evt-conf-1\",\"site_id\":\"site-alpha\",\"camera_id\":\"cam-gate-1\"},\"response\":{\"action\":\"alert\",\"threat_level\":\"high\"}}",
+      "secret": "whsec_conformance_current_secret",
+      "previous_secret": "",
+      "event_type": "verdict.ready",
+      "delivery_id": "deliv-rot-single",
+      "timestamp": 1760000000,
+      "expected_signature_256": "t=1760000000,v1=640d43ee8fb0e12abafb0b492b38dad09d0939d04c69c1fd343a876736d45c32",
+      "expected_timestamp": "1760000000"
+    }
+  ],
+  "verification_vectors": [
+    {
+      "id": "v1_rotated_current_secret_valid",
+      "description": "Valid dual-HMAC X-Novin-Signature-256 verified with current secret",
+      "raw_body": "{\"event\":{\"event_id\":\"evt-conf-1\",\"site_id\":\"site-alpha\",\"camera_id\":\"cam-gate-1\"},\"response\":{\"action\":\"alert\",\"threat_level\":\"high\"}}",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Novin-Event": "verdict.ready",
+        "X-Novin-Timestamp": "1760000000",
+        "X-Novin-Delivery-Id": "deliv-rot-1",
+        "X-Novin-Signature-256": "t=1760000000,v1=640d43ee8fb0e12abafb0b492b38dad09d0939d04c69c1fd343a876736d45c32,v1=9abe89b5c8f47a0f8b57f6f9de35d49d5b2c6f3913de68480b8909ea191809e2"
+      },
+      "secret": "whsec_conformance_current_secret",
+      "now_ts": 1760000015,
+      "tolerance_sec": 300,
+      "allow_legacy": false,
+      "expected_ok": true,
+      "expected_scheme": "v1_rotated",
+      "expected_event": "verdict.ready",
+      "expected_delivery_id": "deliv-rot-1"
+    },
+    {
+      "id": "v1_rotated_previous_secret_valid",
+      "description": "Valid dual-HMAC X-Novin-Signature-256 verified with previous secret during rotation grace",
+      "raw_body": "{\"event\":{\"event_id\":\"evt-conf-1\",\"site_id\":\"site-alpha\",\"camera_id\":\"cam-gate-1\"},\"response\":{\"action\":\"alert\",\"threat_level\":\"high\"}}",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Novin-Event": "verdict.ready",
+        "X-Novin-Timestamp": "1760000000",
+        "X-Novin-Delivery-Id": "deliv-rot-1",
+        "X-Novin-Signature-256": "t=1760000000,v1=640d43ee8fb0e12abafb0b492b38dad09d0939d04c69c1fd343a876736d45c32,v1=9abe89b5c8f47a0f8b57f6f9de35d49d5b2c6f3913de68480b8909ea191809e2"
+      },
+      "secret": "whsec_conformance_previous_secret",
+      "now_ts": 1760000015,
+      "tolerance_sec": 300,
+      "allow_legacy": false,
+      "expected_ok": true,
+      "expected_scheme": "v1_rotated",
+      "expected_event": "verdict.ready",
+      "expected_delivery_id": "deliv-rot-1"
+    },
+    {
+      "id": "v1_rotated_lowercase_headers_valid",
+      "description": "Header matching is case-insensitive",
+      "raw_body": "{\"event\":{\"event_id\":\"evt-conf-1\",\"site_id\":\"site-alpha\",\"camera_id\":\"cam-gate-1\"},\"response\":{\"action\":\"alert\",\"threat_level\":\"high\"}}",
+      "headers": {
+        "content-type": "application/json",
+        "x-novin-event": "verdict.ready",
+        "x-novin-timestamp": "1760000000",
+        "x-novin-delivery-id": "deliv-rot-1",
+        "x-novin-signature-256": "t=1760000000,v1=640d43ee8fb0e12abafb0b492b38dad09d0939d04c69c1fd343a876736d45c32,v1=9abe89b5c8f47a0f8b57f6f9de35d49d5b2c6f3913de68480b8909ea191809e2"
+      },
+      "secret": "whsec_conformance_current_secret",
+      "now_ts": 1760000010,
+      "tolerance_sec": 300,
+      "allow_legacy": false,
+      "expected_ok": true,
+      "expected_scheme": "v1_rotated",
+      "expected_event": "verdict.ready",
+      "expected_delivery_id": "deliv-rot-1"
+    },
+    {
+      "id": "v1_rotated_wrong_secret_rejected",
+      "description": "Reject X-Novin-Signature-256 with wrong secret",
+      "raw_body": "{\"event\":{\"event_id\":\"evt-conf-1\",\"site_id\":\"site-alpha\",\"camera_id\":\"cam-gate-1\"},\"response\":{\"action\":\"alert\",\"threat_level\":\"high\"}}",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Novin-Event": "verdict.ready",
+        "X-Novin-Timestamp": "1760000000",
+        "X-Novin-Delivery-Id": "deliv-rot-1",
+        "X-Novin-Signature-256": "t=1760000000,v1=640d43ee8fb0e12abafb0b492b38dad09d0939d04c69c1fd343a876736d45c32,v1=9abe89b5c8f47a0f8b57f6f9de35d49d5b2c6f3913de68480b8909ea191809e2"
+      },
+      "secret": "whsec_wrong_secret",
+      "now_ts": 1760000010,
+      "tolerance_sec": 300,
+      "allow_legacy": false,
+      "expected_ok": false,
+      "expected_error_category": "invalid_signature"
+    },
+    {
+      "id": "v1_rotated_tampered_body_rejected",
+      "description": "Reject X-Novin-Signature-256 when raw body is modified",
+      "raw_body": "{\"event\":{\"event_id\":\"evt-conf-1\",\"site_id\":\"site-alpha\",\"camera_id\":\"cam-gate-1\"},\"response\":{\"action\":\"alert\",\"threat_level\":\"high\"}} ",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Novin-Event": "verdict.ready",
+        "X-Novin-Timestamp": "1760000000",
+        "X-Novin-Delivery-Id": "deliv-rot-1",
+        "X-Novin-Signature-256": "t=1760000000,v1=640d43ee8fb0e12abafb0b492b38dad09d0939d04c69c1fd343a876736d45c32,v1=9abe89b5c8f47a0f8b57f6f9de35d49d5b2c6f3913de68480b8909ea191809e2"
+      },
+      "secret": "whsec_conformance_current_secret",
+      "now_ts": 1760000010,
+      "tolerance_sec": 300,
+      "allow_legacy": false,
+      "expected_ok": false,
+      "expected_error_category": "invalid_signature"
+    },
+    {
+      "id": "v1_rotated_expired_past_rejected",
+      "description": "Reject X-Novin-Signature-256 when timestamp is older than tolerance_sec",
+      "raw_body": "{\"event\":{\"event_id\":\"evt-conf-1\",\"site_id\":\"site-alpha\",\"camera_id\":\"cam-gate-1\"},\"response\":{\"action\":\"alert\",\"threat_level\":\"high\"}}",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Novin-Event": "verdict.ready",
+        "X-Novin-Timestamp": "1760000000",
+        "X-Novin-Delivery-Id": "deliv-rot-1",
+        "X-Novin-Signature-256": "t=1760000000,v1=640d43ee8fb0e12abafb0b492b38dad09d0939d04c69c1fd343a876736d45c32,v1=9abe89b5c8f47a0f8b57f6f9de35d49d5b2c6f3913de68480b8909ea191809e2"
+      },
+      "secret": "whsec_conformance_current_secret",
+      "now_ts": 1760000301,
+      "tolerance_sec": 300,
+      "allow_legacy": false,
+      "expected_ok": false,
+      "expected_error_category": "expired_timestamp"
+    },
+    {
+      "id": "v1_rotated_expired_future_rejected",
+      "description": "Reject X-Novin-Signature-256 when timestamp is ahead of now_ts beyond tolerance_sec",
+      "raw_body": "{\"event\":{\"event_id\":\"evt-conf-1\",\"site_id\":\"site-alpha\",\"camera_id\":\"cam-gate-1\"},\"response\":{\"action\":\"alert\",\"threat_level\":\"high\"}}",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Novin-Event": "verdict.ready",
+        "X-Novin-Timestamp": "1760000000",
+        "X-Novin-Delivery-Id": "deliv-rot-1",
+        "X-Novin-Signature-256": "t=1760000000,v1=640d43ee8fb0e12abafb0b492b38dad09d0939d04c69c1fd343a876736d45c32,v1=9abe89b5c8f47a0f8b57f6f9de35d49d5b2c6f3913de68480b8909ea191809e2"
+      },
+      "secret": "whsec_conformance_current_secret",
+      "now_ts": 1759999699,
+      "tolerance_sec": 300,
+      "allow_legacy": false,
+      "expected_ok": false,
+      "expected_error_category": "expired_timestamp"
+    },
+    {
+      "id": "v2_signature_valid",
+      "description": "Valid X-Novin-Signature-V2 with matching X-Novin-Site-Id and X-Novin-Camera-Id",
+      "raw_body": "{\"event\":{\"event_id\":\"evt-conf-1\",\"site_id\":\"site-alpha\",\"camera_id\":\"cam-gate-1\"},\"response\":{\"action\":\"alert\",\"threat_level\":\"high\"}}",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Novin-Event": "verdict.final",
+        "X-Novin-Delivery-Id": "deliv-v2-1",
+        "X-Novin-Timestamp": "1760000000",
+        "X-Novin-Signature-V2": "sha256=074c4234230f49d2dc0d5effa599ad654737673a4bad2b504747435661a8f490",
+        "X-Novin-Site-Id": "site-alpha",
+        "X-Novin-Camera-Id": "cam-gate-1"
+      },
+      "secret": "whsec_conformance_v2_secret",
+      "now_ts": 1760000005,
+      "tolerance_sec": 300,
+      "allow_legacy": false,
+      "expected_ok": true,
+      "expected_scheme": "v2",
+      "expected_event": "verdict.final",
+      "expected_delivery_id": "deliv-v2-1"
+    },
+    {
+      "id": "v2_signature_missing_timestamp_rejected",
+      "description": "Reject X-Novin-Signature-V2 when X-Novin-Timestamp is missing",
+      "raw_body": "{\"event\":{\"event_id\":\"evt-conf-1\",\"site_id\":\"site-alpha\",\"camera_id\":\"cam-gate-1\"},\"response\":{\"action\":\"alert\",\"threat_level\":\"high\"}}",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Novin-Event": "verdict.final",
+        "X-Novin-Delivery-Id": "deliv-v2-1",
+        "X-Novin-Signature-V2": "sha256=074c4234230f49d2dc0d5effa599ad654737673a4bad2b504747435661a8f490",
+        "X-Novin-Site-Id": "site-alpha",
+        "X-Novin-Camera-Id": "cam-gate-1"
+      },
+      "secret": "whsec_conformance_v2_secret",
+      "now_ts": 1760000005,
+      "tolerance_sec": 300,
+      "allow_legacy": false,
+      "expected_ok": false,
+      "expected_error_category": "malformed_header"
+    },
+    {
+      "id": "v2_signature_expired_rejected",
+      "description": "Reject X-Novin-Signature-V2 when timestamp is outside tolerance window",
+      "raw_body": "{\"event\":{\"event_id\":\"evt-conf-1\",\"site_id\":\"site-alpha\",\"camera_id\":\"cam-gate-1\"},\"response\":{\"action\":\"alert\",\"threat_level\":\"high\"}}",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Novin-Event": "verdict.final",
+        "X-Novin-Delivery-Id": "deliv-v2-1",
+        "X-Novin-Timestamp": "1760000000",
+        "X-Novin-Signature-V2": "sha256=074c4234230f49d2dc0d5effa599ad654737673a4bad2b504747435661a8f490",
+        "X-Novin-Site-Id": "site-alpha",
+        "X-Novin-Camera-Id": "cam-gate-1"
+      },
+      "secret": "whsec_conformance_v2_secret",
+      "now_ts": 1760000301,
+      "tolerance_sec": 300,
+      "allow_legacy": false,
+      "expected_ok": false,
+      "expected_error_category": "expired_timestamp"
+    },
+    {
+      "id": "legacy_downgrade_rejected_by_default",
+      "description": "Reject legacy X-Novin-Signature when allow_legacy=false",
+      "raw_body": "{\"event\":{\"event_id\":\"evt-conf-1\",\"site_id\":\"site-alpha\",\"camera_id\":\"cam-gate-1\"},\"response\":{\"action\":\"alert\",\"threat_level\":\"high\"}}",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Novin-Event": "verdict.final",
+        "X-Novin-Delivery-Id": "deliv-legacy-1",
+        "X-Novin-Signature": "30b96d6b9d336c20204625b79d3d82f3e9c9825744d17ffa7bf51d4c9f0abfbf"
+      },
+      "secret": "whsec_conformance_v2_secret",
+      "now_ts": 1760000005,
+      "tolerance_sec": 300,
+      "allow_legacy": false,
+      "expected_ok": false,
+      "expected_error_category": "legacy_disabled"
+    },
+    {
+      "id": "legacy_allowed_when_opted_in",
+      "description": "Accept valid legacy X-Novin-Signature when allow_legacy=true",
+      "raw_body": "{\"event\":{\"event_id\":\"evt-conf-1\",\"site_id\":\"site-alpha\",\"camera_id\":\"cam-gate-1\"},\"response\":{\"action\":\"alert\",\"threat_level\":\"high\"}}",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Novin-Event": "verdict.final",
+        "X-Novin-Delivery-Id": "deliv-legacy-1",
+        "X-Novin-Signature": "30b96d6b9d336c20204625b79d3d82f3e9c9825744d17ffa7bf51d4c9f0abfbf"
+      },
+      "secret": "whsec_conformance_v2_secret",
+      "now_ts": 1760000005,
+      "tolerance_sec": 300,
+      "allow_legacy": true,
+      "expected_ok": true,
+      "expected_scheme": "legacy",
+      "expected_event": "verdict.final",
+      "expected_delivery_id": "deliv-legacy-1"
+    },
+    {
+      "id": "site_id_header_body_spoof_rejected_nested",
+      "description": "Reject valid V2 signature when X-Novin-Site-Id mismatches signed body event.site_id",
+      "raw_body": "{\"event\":{\"event_id\":\"evt-conf-1\",\"site_id\":\"site-alpha\",\"camera_id\":\"cam-gate-1\"},\"response\":{\"action\":\"alert\",\"threat_level\":\"high\"}}",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Novin-Event": "verdict.final",
+        "X-Novin-Delivery-Id": "deliv-v2-1",
+        "X-Novin-Timestamp": "1760000000",
+        "X-Novin-Signature-V2": "sha256=074c4234230f49d2dc0d5effa599ad654737673a4bad2b504747435661a8f490",
+        "X-Novin-Site-Id": "site-spoofed",
+        "X-Novin-Camera-Id": "cam-gate-1"
+      },
+      "secret": "whsec_conformance_v2_secret",
+      "now_ts": 1760000005,
+      "tolerance_sec": 300,
+      "allow_legacy": false,
+      "expected_ok": false,
+      "expected_error_category": "header_body_mismatch"
+    },
+    {
+      "id": "camera_id_header_body_spoof_rejected_nested",
+      "description": "Reject valid V2 signature when X-Novin-Camera-Id mismatches signed body event.camera_id",
+      "raw_body": "{\"event\":{\"event_id\":\"evt-conf-1\",\"site_id\":\"site-alpha\",\"camera_id\":\"cam-gate-1\"},\"response\":{\"action\":\"alert\",\"threat_level\":\"high\"}}",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Novin-Event": "verdict.final",
+        "X-Novin-Delivery-Id": "deliv-v2-1",
+        "X-Novin-Timestamp": "1760000000",
+        "X-Novin-Signature-V2": "sha256=074c4234230f49d2dc0d5effa599ad654737673a4bad2b504747435661a8f490",
+        "X-Novin-Site-Id": "site-alpha",
+        "X-Novin-Camera-Id": "cam-spoofed"
+      },
+      "secret": "whsec_conformance_v2_secret",
+      "now_ts": 1760000005,
+      "tolerance_sec": 300,
+      "allow_legacy": false,
+      "expected_ok": false,
+      "expected_error_category": "header_body_mismatch"
+    },
+    {
+      "id": "site_id_header_body_spoof_rejected_flat",
+      "description": "Reject valid rotated signature when X-Novin-Site-Id mismatches top-level body site_id",
+      "raw_body": "{\"event_id\":\"evt-flat-1\",\"site_id\":\"site-beta\",\"camera_id\":\"cam-dock-2\",\"action\":\"review\"}",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Novin-Event": "verdict.initial",
+        "X-Novin-Timestamp": "1760000000",
+        "X-Novin-Delivery-Id": "deliv-flat-1",
+        "X-Novin-Signature-256": "t=1760000000,v1=30a3f04a37cda5e7fb9b7cd6c4ec84aa3ff73c9791f3084256097a37363394af,v1=4b62fadc36511ac5d3c23e63fe60932417f9d17eb1c46d54b4387f8ea50600dd",
+        "X-Novin-Site-Id": "site-spoofed"
+      },
+      "secret": "whsec_conformance_current_secret",
+      "now_ts": 1760000005,
+      "tolerance_sec": 300,
+      "allow_legacy": false,
+      "expected_ok": false,
+      "expected_error_category": "header_body_mismatch"
+    },
+    {
+      "id": "camera_id_header_body_spoof_rejected_flat",
+      "description": "Reject valid rotated signature when X-Novin-Camera-Id mismatches top-level body camera_id",
+      "raw_body": "{\"event_id\":\"evt-flat-1\",\"site_id\":\"site-beta\",\"camera_id\":\"cam-dock-2\",\"action\":\"review\"}",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Novin-Event": "verdict.initial",
+        "X-Novin-Timestamp": "1760000000",
+        "X-Novin-Delivery-Id": "deliv-flat-1",
+        "X-Novin-Signature-256": "t=1760000000,v1=30a3f04a37cda5e7fb9b7cd6c4ec84aa3ff73c9791f3084256097a37363394af,v1=4b62fadc36511ac5d3c23e63fe60932417f9d17eb1c46d54b4387f8ea50600dd",
+        "X-Novin-Camera-Id": "cam-spoofed"
+      },
+      "secret": "whsec_conformance_current_secret",
+      "now_ts": 1760000005,
+      "tolerance_sec": 300,
+      "allow_legacy": false,
+      "expected_ok": false,
+      "expected_error_category": "header_body_mismatch"
+    },
+    {
+      "id": "delivery_id_replay_dedup_rejected",
+      "description": "Reject valid webhook when replay_check marks X-Novin-Delivery-Id as already seen",
+      "raw_body": "{\"event\":{\"event_id\":\"evt-conf-1\",\"site_id\":\"site-alpha\",\"camera_id\":\"cam-gate-1\"},\"response\":{\"action\":\"alert\",\"threat_level\":\"high\"}}",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Novin-Event": "verdict.ready",
+        "X-Novin-Timestamp": "1760000000",
+        "X-Novin-Delivery-Id": "deliv-rot-1",
+        "X-Novin-Signature-256": "t=1760000000,v1=640d43ee8fb0e12abafb0b492b38dad09d0939d04c69c1fd343a876736d45c32,v1=9abe89b5c8f47a0f8b57f6f9de35d49d5b2c6f3913de68480b8909ea191809e2"
+      },
+      "secret": "whsec_conformance_current_secret",
+      "now_ts": 1760000005,
+      "tolerance_sec": 300,
+      "allow_legacy": false,
+      "replay_seen_ids": [
+        "deliv-rot-1"
+      ],
+      "expected_ok": false,
+      "expected_error_category": "replay_detected"
+    },
+    {
+      "id": "delivery_id_fresh_accepted",
+      "description": "Accept valid webhook when replay_check confirms X-Novin-Delivery-Id is unseen",
+      "raw_body": "{\"event\":{\"event_id\":\"evt-conf-1\",\"site_id\":\"site-alpha\",\"camera_id\":\"cam-gate-1\"},\"response\":{\"action\":\"alert\",\"threat_level\":\"high\"}}",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Novin-Event": "verdict.ready",
+        "X-Novin-Timestamp": "1760000000",
+        "X-Novin-Delivery-Id": "deliv-rot-1",
+        "X-Novin-Signature-256": "t=1760000000,v1=640d43ee8fb0e12abafb0b492b38dad09d0939d04c69c1fd343a876736d45c32,v1=9abe89b5c8f47a0f8b57f6f9de35d49d5b2c6f3913de68480b8909ea191809e2"
+      },
+      "secret": "whsec_conformance_current_secret",
+      "now_ts": 1760000005,
+      "tolerance_sec": 300,
+      "allow_legacy": false,
+      "replay_seen_ids": [
+        "deliv-other"
+      ],
+      "expected_ok": true,
+      "expected_scheme": "v1_rotated",
+      "expected_event": "verdict.ready",
+      "expected_delivery_id": "deliv-rot-1"
+    },
+    {
+      "id": "delivery_id_missing_with_replay_check_rejected",
+      "description": "Fail closed when replay_check is enabled and X-Novin-Delivery-Id is missing",
+      "raw_body": "{\"event\":{\"event_id\":\"evt-conf-1\",\"site_id\":\"site-alpha\",\"camera_id\":\"cam-gate-1\"},\"response\":{\"action\":\"alert\",\"threat_level\":\"high\"}}",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Novin-Event": "verdict.ready",
+        "X-Novin-Timestamp": "1760000000",
+        "X-Novin-Signature-256": "t=1760000000,v1=640d43ee8fb0e12abafb0b492b38dad09d0939d04c69c1fd343a876736d45c32,v1=9abe89b5c8f47a0f8b57f6f9de35d49d5b2c6f3913de68480b8909ea191809e2"
+      },
+      "secret": "whsec_conformance_current_secret",
+      "now_ts": 1760000005,
+      "tolerance_sec": 300,
+      "allow_legacy": false,
+      "replay_seen_ids": [
+        "deliv-other"
+      ],
+      "expected_ok": false,
+      "expected_error_category": "missing_delivery_id"
+    }
+  ],
+  "sse_vectors": [
+    {
+      "id": "sse_verdict_and_ui_directive_with_keepalive",
+      "description": "Parse SSE frames, skip keepalive comments, preserve Last-Event-ID and JSON payloads",
+      "raw_lines": [
+        "event: ready",
+        "data: {\"brand_id\":\"acme\",\"cursor\":0}",
+        "",
+        ": keepalive",
+        "",
+        "id: ev_100_1",
+        "event: verdict.initial",
+        "data: {\"event\":{\"event_id\":\"evt-1\"},\"response\":{\"action\":\"alert\"}}",
+        "",
+        "id: ev_100_2",
+        "event: ui.directive",
+        "data: {\"directive_id\":\"uid_1\",\"action\":\"open_cameras\",\"camera_ids\":[\"cam-1\",\"cam-2\"]}",
+        ""
+      ],
+      "expected_events": [
+        {
+          "id": "",
+          "event": "ready",
+          "data": {
+            "brand_id": "acme",
+            "cursor": 0
+          }
+        },
+        {
+          "id": "ev_100_1",
+          "event": "verdict.initial",
+          "data": {
+            "event": {
+              "event_id": "evt-1"
+            },
+            "response": {
+              "action": "alert"
+            }
+          }
+        },
+        {
+          "id": "ev_100_2",
+          "event": "ui.directive",
+          "data": {
+            "directive_id": "uid_1",
+            "action": "open_cameras",
+            "camera_ids": [
+              "cam-1",
+              "cam-2"
+            ]
+          }
+        }
+      ],
+      "expected_last_event_id": "ev_100_2"
+    }
+  ],
+  "ui_directive_vectors": [
+    {
+      "id": "valid_four_camera_directive",
+      "action": "open_cameras",
+      "camera_ids": ["cam-1", "cam-2", "cam-3", "cam-4"],
+      "expected_valid": true
+    },
+    {
+      "id": "reject_open_cameras_empty",
+      "action": "open_cameras",
+      "camera_ids": [],
+      "expected_valid": false
+    },
+    {
+      "id": "reject_five_cameras",
+      "action": "open_cameras",
+      "camera_ids": ["cam-1", "cam-2", "cam-3", "cam-4", "cam-5"],
+      "expected_valid": false
+    },
+    {
+      "id": "reject_human_only_resolve",
+      "action": "resolve_alarm",
+      "camera_ids": ["cam-1"],
+      "expected_valid": false
+    },
+    {
+      "id": "reject_human_only_dismiss",
+      "action": "dismiss_incident",
+      "camera_ids": ["cam-1"],
+      "expected_valid": false
+    }
+  ],
+  "tool_bridge_vectors": [
+    {
+      "id": "camera_still_tool_request",
+      "request": {
+        "call_id": "tc_conf_1",
+        "tool": "camera.still",
+        "camera_id": "cam-north",
+        "site_id": "site-alpha",
+        "args": {"camera_id": "cam-north"},
+        "deadline_ms": 15000,
+        "upload_url": "https://uploads.novin.example/uploads/acme/m1.jpg",
+        "upload_method": "PUT",
+        "upload_headers": {"Content-Type": "image/jpeg"},
+        "media_ref": "mref_conf_1",
+        "result_endpoint": "/api/v1/integrations/tool-results/tc_conf_1"
+      },
+      "expected_result_path": "/api/v1/integrations/tool-results/tc_conf_1"
+    }
+  ]
+}

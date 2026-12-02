@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 590" width="1180" height="590" role="img" aria-label="Novin End-to-End Integration Architecture">
+  <defs>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB"/>
+    </marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0D9488"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#16A34A"/>
+    </marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706"/>
+    </marker>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <!-- Outer Canvas (high contrast in both Light and Dark GitHub themes) -->
+  <rect x="2" y="2" width="1176" height="586" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="32" y="38" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#0F172A">End-to-End VMS &amp; ARC Integration Architecture</text>
+  <text x="32" y="58" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" fill="#475569">Site context &amp; keyholders onboarding · Presigned media upload · On-LAN camera bridge · Push Action Cases &amp; operator steering</text>
+
+  <!-- Left Zone: Customer / ARC Environment -->
+  <rect x="24" y="76" width="356" height="490" rx="12" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.5"/>
+  <rect x="24" y="76" width="356" height="34" rx="12" fill="#DBEAFE"/>
+  <rect x="24" y="96" width="356" height="14" fill="#DBEAFE"/>
+  <text x="40" y="98" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" fill="#1E3A8A">CUSTOMER / ARC ENVIRONMENT (ON-LAN &amp; CLOUD)</text>
+
+  <!-- Left Nodes -->
+  <!-- L1: Site Directory -->
+  <rect x="42" y="128" width="320" height="76" rx="10" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="58" y="152" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Site Directory &amp; Keyholder Rota</text>
+  <text x="58" y="171" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569">Operating hours, site brief, benign rules,</text>
+  <text x="58" y="187" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569">response policy &amp; E.164 keyholders[]</text>
+
+  <!-- L2: VMS / ARC / BMS Plugin -->
+  <rect x="42" y="230" width="320" height="84" rx="10" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="58" y="254" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">VMS / ARC / BMS Connector</text>
+  <text x="58" y="273" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569">Milestone, Genetec, Immix, Nx, ARC VMS</text>
+  <text x="58" y="290" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#2563EB" font-weight="600">Submits trigger media + alarm + keyholders</text>
+
+  <!-- L3: Local Camera Bridge -->
+  <rect x="42" y="340" width="320" height="82" rx="10" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="58" y="364" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Local Camera Bridge (SDK)</text>
+  <text x="58" y="383" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569">Captures adjacent camera stills &amp; clips on LAN</text>
+  <text x="58" y="400" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#0F766E" font-weight="600">RTSP URLs &amp; credentials never leave site</text>
+
+  <!-- L4: ARC Operator Console -->
+  <rect x="42" y="448" width="320" height="96" rx="10" fill="#FFFFFF" stroke="#16A34A" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="58" y="472" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">ARC Operator Console &amp; Webhook</text>
+  <text x="58" y="491" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569">Receives verified Action Cases, escalation</text>
+  <text x="58" y="507" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569">keyholders[], opt-in 1-4 cam UI directives</text>
+  <text x="58" y="525" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#15803D" font-weight="600">Sends optional mid-case operator steering</text>
+
+  <!-- Right Zone: Novin Cloud -->
+  <rect x="730" y="76" width="426" height="490" rx="12" fill="#EEF2FF" stroke="#A5B4FC" stroke-width="1.5"/>
+  <rect x="730" y="76" width="426" height="34" rx="12" fill="#E0E7FF"/>
+  <rect x="730" y="96" width="426" height="14" fill="#E0E7FF"/>
+  <text x="746" y="98" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#312E81">NOVIN CLOUD ENTERPRISE API (https://api.novin.uk)</text>
+
+  <!-- Right Nodes -->
+  <!-- R1: Site Context Store -->
+  <rect x="752" y="128" width="382" height="76" rx="10" fill="#FFFFFF" stroke="#818CF8" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="768" y="152" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Site Context &amp; Keyholder Store</text>
+  <text x="768" y="171" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#4338CA">PUT / GET /api/v1/sites/{site_id}</text>
+  <text x="768" y="187" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569">Hours, brief, policies, keyholders[], webhook_url</text>
+
+  <!-- R2: Presigned Storage -->
+  <rect x="752" y="224" width="382" height="68" rx="10" fill="#FFFFFF" stroke="#64748B" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="768" y="247" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Presigned Object Storage</text>
+  <text x="768" y="265" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#334155">POST /api/v1/media/upload-url → Direct PUT</text>
+  <text x="768" y="281" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" fill="#475569">Zero Bearer token on storage PUT · returns media_ref</text>
+
+  <!-- R3: Verification Pipeline -->
+  <rect x="752" y="318" width="382" height="96" rx="10" fill="#FFFFFF" stroke="#4F46E5" stroke-width="2" filter="url(#shadow)"/>
+  <text x="768" y="343" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1E1B4B">Alarm Ingest &amp; Verification Pipeline</text>
+  <text x="768" y="362" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#4338CA">POST /api/v1/ingest · /incidents/{id}/steer</text>
+  <text x="768" y="381" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569">Combines media, alarm trigger, persisted site context,</text>
+  <text x="768" y="397" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569">on-LAN camera pulls &amp; resolves escalation roster</text>
+
+  <!-- R4: Push Delivery Engine -->
+  <rect x="752" y="448" width="382" height="96" rx="10" fill="#FFFFFF" stroke="#16A34A" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="768" y="472" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Action Case Push Delivery Engine</text>
+  <text x="768" y="491" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#15803D">GET /api/v1/incidents/stream (SSE)</text>
+  <text x="768" y="508" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569">Signed webhooks (X-Novin-Signature-256) to</text>
+  <text x="768" y="524" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569">callback_url, standing webhook_url &amp; destinations[]</text>
+
+  <!-- Internal Cloud Vertical Connectors -->
+  <!-- Site Context -> Pipeline (right side dashed inside Novin Cloud) -->
+  <path d="M 1134 166 L 1146 166 L 1146 352 L 1134 352" fill="none" stroke="#6366F1" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#arr-blue)"/>
+  <!-- Presigned Storage -> Pipeline -->
+  <line x1="943" y1="292" x2="943" y2="316" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-slate)"/>
+  <rect x="952" y="294" width="76" height="18" rx="4" fill="#E0E7FF"/>
+  <text x="990" y="307" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="600" fill="#312E81">media_ref</text>
+  <!-- Pipeline -> Push Delivery -->
+  <line x1="943" y1="414" x2="943" y2="446" stroke="#16A34A" stroke-width="2" marker-end="url(#arr-green)"/>
+  <rect x="952" y="420" width="160" height="19" rx="4" fill="#DCFCE7"/>
+  <text x="1032" y="433" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#166534">Action Case + escalation</text>
+
+  <!-- Cross-Boundary Arrows (Middle Corridor x=362..752) -->
+  <!-- 1. Site Directory -> Site Context Store -->
+  <line x1="362" y1="166" x2="750" y2="166" stroke="#2563EB" stroke-width="2" marker-end="url(#arr-blue)"/>
+  <rect x="404" y="142" width="304" height="22" rx="6" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1"/>
+  <text x="556" y="157" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1E40AF">1. Onboard Site Context, Keyholders &amp; Webhook</text>
+
+  <!-- 2a. VMS -> Presigned Storage -->
+  <line x1="362" y1="258" x2="750" y2="258" stroke="#475569" stroke-width="1.9" marker-end="url(#arr-slate)"/>
+  <rect x="408" y="234" width="296" height="22" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="556" y="249" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#334155">2a. Mint Upload URL + Direct PUT Image / Clip</text>
+
+  <!-- 2b. VMS -> Ingest Pipeline -->
+  <path d="M 362 292 L 546 292 L 566 334 L 750 334" fill="none" stroke="#2563EB" stroke-width="2.1" marker-end="url(#arr-blue)"/>
+  <rect x="396" y="297" width="320" height="22" rx="6" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1"/>
+  <text x="556" y="312" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1D4ED8">2b. POST /api/v1/ingest (alarm, keyholders, callback)</text>
+
+  <!-- 3. Local Camera Bridge <-> Verification Pipeline -->
+  <line x1="364" y1="382" x2="750" y2="382" stroke="#0D9488" stroke-width="2.1" marker-start="url(#arr-teal)" marker-end="url(#arr-teal)"/>
+  <rect x="396" y="358" width="320" height="22" rx="6" fill="#F0FDFA" stroke="#5EEAD4" stroke-width="1"/>
+  <text x="556" y="373" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F766E">3. SSE tool.request ⇄ POST tool-results/{call_id}</text>
+
+  <!-- 5. ARC Console -> Verification Pipeline (Operator Steering) -->
+  <path d="M 362 468 L 540 468 L 570 404 L 750 404" fill="none" stroke="#D97706" stroke-width="1.9" stroke-dasharray="6,3" marker-end="url(#arr-amber)"/>
+  <rect x="406" y="424" width="300" height="22" rx="6" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1"/>
+  <text x="556" y="439" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#B45309">5. Optional Steering (POST /incidents/{id}/steer)</text>
+
+  <!-- 4. Push Delivery -> ARC Console -->
+  <line x1="752" y1="510" x2="364" y2="510" stroke="#16A34A" stroke-width="2.3" marker-end="url(#arr-green)"/>
+  <rect x="392" y="516" width="328" height="36" rx="6" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1"/>
+  <text x="556" y="531" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#166534">4. Verified Action Case + escalation.keyholders[]</text>
+  <text x="556" y="546" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#15803D">Unified SSE (verdict.*, ui.directive) &amp; Signed HTTPS Webhooks</text>
+</svg>

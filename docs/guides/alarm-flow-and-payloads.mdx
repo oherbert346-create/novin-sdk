@@ -1,0 +1,784 @@
+---
+title: End-to-End Alarm Flow, Site Context, Keyholders & Payloads
+description: Visual architecture, sequence, and keyholder routing flow diagrams, contract clarity matrix, keyholder telephone routing, site context onboarding, and complete JSON request/response payloads for VMS, BMS, and ARC integrations.
+---
+
+# End-to-End Alarm Flow, Site Context, Keyholders & Payloads
+
+This guide is the engineering blueprint for **ARC, VMS, and BMS partners** integrating with the **Novin Cloud Enterprise VMS Integration API** (`https://api.novin.uk`, **14 paths / 17 operations**). It answers the five core integration questions with visual flow diagrams and copy-paste payloads:
+
+1. **How an alarm flows end to end** — from site onboarding and alarm ingest, through adjacent camera verification via your local Camera Bridge, to the verified **Action Case** delivered back to your ARC queue.
+2. **What Novin strictly requires vs. strongly recommends vs. accepts flexibly** — so you can start minimally and progressively unlock higher verification accuracy.
+3. **How to pass keyholder telephone numbers** — either persisted once per site (`PUT /api/v1/sites/{site_id}`) or overridden dynamically per alarm (`POST /api/v1/ingest` `keyholders[]`).
+4. **How to pass site context & output delivery URLs** — operating hours, natural-language site briefs, benign patterns, response policies, standing site webhooks, per-event `callback_url`, and real-time SSE.
+5. **Exact request, response, SSE, and steering JSON payloads** across all four official thin SDKs (`C#`, `Python`, `TypeScript`, `Go`).
+
+---
+
+## 1. End-to-End Integration Architecture
+
+Novin separates **one-time site context onboarding**, **real-time alarm ingestion**, **on-LAN adjacent camera capture** (RTSP credentials never leave your network), and **push-first Action Case delivery** with optional human operator steering:
+
+![End-to-End Integration Architecture](../diagrams/integration-architecture.svg)
+
+---
+
+## 2. Step-by-Step Alarm-to-Action-Case Lifecycle
+
+The sequence below shows every HTTP and SSE hop from initial site onboarding through verified Action Case delivery and optional operator follow-up:
+
+![Step-by-Step Alarm-to-Action-Case Lifecycle](../diagrams/alarm-to-action-case-sequence.svg)
+
+---
+
+## 3. Keyholder Resolution & Output Routing Decision Flow
+
+Every completed verification emits a structured `escalation` object alongside `response` and `reasoning`, then fans out to your active push channels:
+
+![Keyholder Resolution & Output Routing Decision Flow](../diagrams/keyholder-routing-decision.svg)
+
+---
+
+## 4. What Novin Requires vs. Recommends vs. Accepts Flexibly
+
+You do **not** need to supply every field on day one. Novin enforces a minimal required envelope while rewarding richer site context and camera access with dramatically sharper suppression of false alarms and faster operator escalation.
+
+| Tier | Field / Capability | Where Sent | Why It Matters |
+|---|---|---|---|
+| **Required** | `Authorization: Bearer nvn_live_...` (or `nvn_test_...`) | HTTP header on all `/api/v1/*` requests | Closed-access authentication with least-privilege scopes (`ingest:write`, `incidents:read`, `incidents:steer`, `sites:read`, `sites:write`, `ui:bridge`, `media:provide`). |
+| **Required** | `brand_id` | `POST /api/v1/ingest` body (or `X-Novin-Brand` header) & `GET /api/v1/incidents?brand_id=` | Binds the event to your provisioned enterprise tenant. |
+| **Required** | `site.site_id` (or flat `site_id`) | `POST /api/v1/ingest` body (or `X-Novin-Site-Id` for raw JPEG upload) | Isolates site memory, site context, keyholder lookup, and `allowed_site_ids` access control. |
+| **Required** | At least one visual or observational input (`media_refs[]`, `media.*`, raw JPEG/PNG body, or `upstream_observations`) | `POST /api/v1/ingest` | Gives Novin primary evidence to verify. Presigned `media_refs[]` via `POST /api/v1/media/upload-url` is the recommended production path. |
+| **Strongly Recommended** | `site.camera_id`, `site.zone`, `external_ref`, `source_system`, `Idempotency-Key` | `POST /api/v1/ingest` | Links events cleanly to camera continuity, prevents duplicate alarm processing on network retries, and echoes your ARC ticket ID (`external_ref`) on every verdict and webhook. |
+| **Strongly Recommended** | Persisted Site Context (`expected_hours`, `timezone`, `brief`, `site_policies`, `restricted_zones`, `critical_assets`, `known_benign_patterns`, `authorized_contractors`, `temporary_notes`, `response_policy`) | `PUT /api/v1/sites/{site_id}` (scope `sites:write`) | Dramatically reduces false positives by teaching Novin normal hours, authorized deliveries/cleaners, scaffolding exceptions, and site-specific escalation rules. |
+| **Strongly Recommended** | Prioritized `keyholders[]` (telephone numbers in E.164 format) | `PUT /api/v1/sites/{site_id}` **or** per-event on `POST /api/v1/ingest` | Automatically populates prioritized `escalation.keyholders` on verified Action Cases for keyholder escalation and communication workflows (`phone`, `sms`, `whatsapp`, `email`). |
+| **Strongly Recommended** | Structured `alarm` object (`alarm_code`, `event_type`, `armed_state`, `panel_id`, `zone`, `priority`, `triggered_at`) | `POST /api/v1/ingest` | Distinguishes armed perimeter breaches (`BA`/`BV`) from disarmed daytime motion and anchors timeline reasoning to the exact panel trigger timestamp. |
+| **Strongly Recommended** | Local Camera Bridge (`PUT /api/v1/integrations/provider` + SSE `tool.request`) | On-LAN connector (`NovinCameraBridge` / `AsyncCameraBridge` / `CameraBridge`) | Lets Novin pull adjacent camera stills/clips on demand during an active alarm without ever exposing RTSP URLs or NVR credentials to the cloud. |
+| **Flexible / Optional** | Keyholder placement (persisted per-site vs. per-event override) | `PUT /api/v1/sites/{site_id}` or `POST /api/v1/ingest` | Store static rosters in Novin, or override dynamically per alarm from your external ARC rota database. |
+| **Flexible / Optional** | Media transport mode | `media_refs[]` (presigned PUT), `media.image_b64[]`, `media.image_urls[]`, `media.video_url`, `media.event_bundle`, or raw `image/jpeg` body | Choose zero-overhead presigned PUT (recommended for clips/high-volume) or inline base64 / raw JPEG for legacy alarm receivers. |
+| **Flexible / Optional** | Output delivery mode | Unified SSE (`GET /api/v1/incidents/stream`), per-event `callback_url` / `deliver_to[]`, standing site `webhook_url` / `destinations[]`, or `GET /api/v1/incidents/{job_id}?wait_ms=` | Combine push webhooks for durable server-to-server queueing with SSE for sub-second operator console updates. |
+| **Flexible / Optional** | Extensible `context` map, `upstream_observations`, `hints`, `identity` UIDs, `headless_mode`, Operator Steering (`POST /api/v1/incidents/{incident_id}/steer`) | `POST /api/v1/ingest` & `POST /api/v1/incidents/{incident_id}/steer` | Pass arbitrary VMS/BMS metadata, upstream analytics detections, silent ARC routing (`headless_mode: true`), or mid-case human operator instructions (max 4 focus cameras). |
+
+---
+
+## 5. Two Ways to Pass Keyholder Telephone Numbers
+
+Novin supports **up to 10 prioritized keyholder contacts** per site or alarm event, automatically sorted by `priority` (`1` = call first, `2` = call second, up to `10`).
+
+### Keyholder Contact Fields
+
+| Field | Type | Required | Default | Constraints & Description |
+|---|---|---|---|---|
+| `name` | `string` | **Yes** | — | Full name of the keyholder or response contact (`1..120` chars). |
+| `phone` | `string` | **Yes** | — | Telephone number, preferably **E.164 format** (e.g. `"+447700900123"`, `6..32` chars). |
+| `role` | `string` | No | `"keyholder"` | Operational role label (e.g. `"primary_keyholder"`, `"secondary_keyholder"`, `"site_manager"`, `"guard_response"`). |
+| `priority` | `integer` | No | `1` | Call order priority (`1..10`; `1` = call first). Ties sort alphabetically by `name`. |
+| `notify_on` | `string[]` | No | `["alert"]` | Verdict actions that surface this contact in `escalation.keyholders`. Allowed values: `"alert"`, `"review"`. |
+| `channels` | `string[]` | No | `["phone", "sms"]` | Preferred notification channels: `"phone"`, `"sms"`, `"whatsapp"`, `"email"`. |
+| `email` | `string` | No | `""` | Optional email address for written incident summaries (`<=160` chars). |
+| `notes` | `string` | No | `""` | Operator call-handling note (e.g. `"Out of hours only; confirm site passphrase"`, `<=200` chars). |
+
+> **How Novin uses keyholders in verification & escalation**:
+> When saved via `PUT /api/v1/sites/{site_id}`, Novin automatically syncs the **top two** keyholders into the site's operational context so verification reasoning is aware of primary/secondary contacts. When a case completes, Novin filters the effective roster (per-event `keyholders[]` if provided, otherwise the stored site roster) against `response.action` and returns the matched, call-ordered contacts inside `escalation.keyholders`:
+> - **`alert`** → `escalation.required: true`, `recommended_action: "escalate_keyholder"` (or `"escalate_operator"` if no keyholders are configured). If contacts exist but none explicitly listed `"alert"`, Novin still includes the roster so an urgent alert never drops contacts.
+> - **`review`** → `escalation.required: true`, `recommended_action: "operator_review"`, returning contacts whose `notify_on` includes `"review"`.
+> - **`suppress`** → `escalation.required: false`, `recommended_action: "close_no_action"`, and `keyholders: []`.
+
+### Option A: Persisted Per-Site Roster (`PUT /api/v1/sites/{site_id}`)
+
+Best when keyholder rosters change infrequently and you want every alarm for a site to inherit the roster automatically without repeating phone numbers on every ingest request:
+
+```json
+{
+  "site_name": "London Logistics Hub",
+  "expected_hours": "Mon-Fri 07:00-19:00",
+  "timezone": "Europe/London",
+  "keyholders": [
+    {
+      "name": "Sarah Patel",
+      "phone": "+447700900123",
+      "role": "primary_keyholder",
+      "priority": 1,
+      "notify_on": ["alert"],
+      "channels": ["phone", "sms"],
+      "email": "s.patel@harbor-logistics.example",
+      "notes": "Call first after 19:00; verify site passphrase."
+    },
+    {
+      "name": "David Brooks",
+      "phone": "+447700900456",
+      "role": "secondary_keyholder",
+      "priority": 2,
+      "notify_on": ["alert", "review"],
+      "channels": ["phone", "whatsapp"],
+      "notes": "Backup contact and weekend duty manager."
+    }
+  ]
+}
+```
+
+### Option B: Per-Event Override (`POST /api/v1/ingest` `keyholders[]`)
+
+Best when your ARC platform maintains a live shift/on-call rota externally and passes the exact on-duty keyholder(s) for each alarm. When `keyholders[]` is non-empty on `POST /api/v1/ingest`, it **overrides** the stored site keyholders for that case only (it does not overwrite the stored site profile):
+
+```json
+{
+  "brand_id": "harbor",
+  "site": { "site_id": "site-london-01", "camera_id": "cam-north-gate", "zone": "perimeter" },
+  "media_refs": ["med_01J9Z4K8W2B7X9M2P4Q6R8T0V2"],
+  "external_ref": "arc-alarm-90421",
+  "keyholders": [
+    {
+      "name": "Hannah Reid",
+      "phone": "+447700900789",
+      "role": "guard_response",
+      "priority": 1,
+      "notify_on": ["alert", "review"],
+      "channels": ["phone", "sms"],
+      "notes": "On-call mobile patrol unit #4 for tonight's shift."
+    }
+  ]
+}
+```
+
+---
+
+## 6. Site Context & Output Delivery URLs
+
+### Site Operational Context (`PUT /api/v1/sites/{site_id}`, scope `sites:write`)
+
+Persist operational knowledge once per site and update it whenever hours, contractors, or temporary works change (retrieve anytime with `GET /api/v1/sites/{site_id}`, scope `sites:read`):
+
+| Field | Purpose | Example |
+|---|---|---|
+| `site_name`, `site_type` | Human-readable site label and archetype (`warehouse`, `retail`, `construction`, `office`, `solar_farm`) | `"London Logistics Hub"`, `"warehouse"` |
+| `expected_hours`, `timezone` | Normal operating schedule and IANA timezone | `"Mon-Fri 07:00-19:00"`, `"Europe/London"` |
+| `brief` | Natural-language site brief describing layout, normal routines, and watch-outs | `"Fenced distribution yard with south public road; pedestrian entry after 19:00 is unauthorized."` |
+| `site_policies` | Explicit standing orders | `["No foot traffic in loading yard after 20:00", "Escalate anyone climbing perimeter fence"]` |
+| `restricted_zones`, `high_value_zones` | Areas requiring immediate escalation or heightened scrutiny | `["North perimeter fence", "Fuel compound"]` |
+| `critical_assets` | High-value assets to protect | `["Copper store", "Loading bay roller shutters"]` |
+| `known_benign_patterns` | Routine benign activity to suppress | `["Nightly waste collection truck Tuesdays 03:00-03:30", "Foxes crossing south car park"]` |
+| `authorized_contractors` | Scheduled contractor visits (`name`, `company`, `schedule`, `vehicle`) | `[{"name": "Apex Electrical", "schedule": "Sat 08:00-14:00", "vehicle": "White Ford Transit"}]` |
+| `temporary_notes` | Short-term site exceptions | `["Scaffolding erected on north wall until Friday"]` |
+| `response_policy` | Per-site handling preferences (`after_hours_people`, `perimeter`, `wildlife`, `loiter_minutes`, `police_on_proven`, `talk_down`, `notify`, `quiet_hours`, `cleaners`, `known_vehicles`, `site_notes`) | `{"after_hours_people": "alert", "wildlife": "suppress", "loiter_minutes": 3, "police_on_proven": true}` |
+| `cameras` | Known camera IDs belonging to this site | `["cam-north-gate", "cam-east-dock", "cam-rear-fence"]` |
+
+### Output Delivery URLs (Standing vs. Per-Event vs. Real-Time SSE)
+
+| Mechanism | Configured On | Behavior |
+|---|---|---|
+| **Standing `webhook_url`** | `PUT /api/v1/sites/{site_id}` | Primary HTTPS webhook URL receiving signed (`X-Novin-Signature-256`) verified Action Cases for every alarm at that site. |
+| **Standing `destinations[]`** | `PUT /api/v1/sites/{site_id}` | Up to **8** standing destinations (`url`, `kind`: `json` \| `email` \| `slack` \| `teams` \| `discord`, optional write-only `auth_header`/`auth_value`, `live: true` for intermediate updates). |
+| **Per-event `callback_url` / `deliver_to[]`** | `POST /api/v1/ingest` | Event-specific HTTPS webhook URL (`callback_url`) or up to 8 URLs (`deliver_to[]`) pushed **in addition to** standing site destinations; `callback_url` is also echoed inside `escalation.callback_url`. |
+| **Unified SSE Stream** | `GET /api/v1/incidents/stream` | Persistent HTTPS push stream with `Last-Event-ID` resume delivering `ready`, `verdict.initial`, `verdict.updated`, `ui.directive`, `ui.suggest`, and `tool.request`. |
+| **Reconnect Catch-Up / Polling** | `GET /api/v1/incidents/{identifier}/updates?since_seq=N` or `GET /api/v1/incidents/{job_id}?wait_ms=0..10000` | Sequence-ordered ledger replay after network disconnects or short-wait retrieval of a single case. |
+
+---
+
+## 7. Complete Annotated Request & Response JSON Payloads
+
+### 7.1 `PUT /api/v1/sites/{site_id}` — Onboard Site Context, Keyholders & Webhook URL
+
+**Request** (`Authorization: Bearer nvn_live_...`, scope `sites:write`):
+
+```json
+{
+  "site_name": "London Logistics Hub",
+  "site_type": "warehouse",
+  "expected_hours": "Mon-Fri 07:00-19:00",
+  "timezone": "Europe/London",
+  "brief": "Distribution hub with 24/7 fenced yard. Public footpath runs outside the north fence; anyone climbing or inside the yard after 19:00 without a scheduled delivery is unauthorized.",
+  "cameras": ["cam-north-gate", "cam-east-dock", "cam-rear-fence"],
+  "site_policies": [
+    "No pedestrian presence in yard after 20:00",
+    "Always alert on perimeter climb or forced roller shutter"
+  ],
+  "restricted_zones": ["North perimeter fence", "Fuel compound"],
+  "high_value_zones": ["Loading bay 1-4", "Bonded cage"],
+  "critical_assets": ["Loading bay roller shutters", "Diesel tank"],
+  "known_benign_patterns": [
+    "Scheduled waste collection truck Tuesdays 03:00-03:30",
+    "Wind blowing tarpaulin near bay 4"
+  ],
+  "authorized_contractors": [
+    {
+      "name": "Apex Electrical Ltd",
+      "schedule": "Sat 08:00-14:00",
+      "vehicle": "White Ford Transit"
+    }
+  ],
+  "temporary_notes": ["Scaffolding erected on east wall until Friday 17:00"],
+  "response_policy": {
+    "after_hours_people": "alert",
+    "perimeter": "alert",
+    "wildlife": "suppress",
+    "loiter_minutes": 3,
+    "police_on_proven": true,
+    "talk_down": true
+  },
+  "keyholders": [
+    {
+      "name": "Sarah Patel",
+      "phone": "+447700900123",
+      "role": "primary_keyholder",
+      "priority": 1,
+      "notify_on": ["alert"],
+      "channels": ["phone", "sms"],
+      "email": "s.patel@harbor-logistics.example",
+      "notes": "Call first out of hours; confirm site passphrase."
+    },
+    {
+      "name": "David Brooks",
+      "phone": "+447700900456",
+      "role": "secondary_keyholder",
+      "priority": 2,
+      "notify_on": ["alert", "review"],
+      "channels": ["phone", "whatsapp"],
+      "notes": "Backup contact if primary does not answer within 2 minutes."
+    }
+  ],
+  "webhook_url": "https://arc.example/webhooks/novin/site-london-01",
+  "destinations": [
+    {
+      "url": "https://arc.example/webhooks/novin/live-cases",
+      "kind": "json",
+      "auth_header": "X-API-Key",
+      "auth_value": "arc_receiver_token_placeholder",
+      "live": true
+    }
+  ]
+}
+```
+
+**Response (`200 OK`)**:
+
+```json
+{
+  "site_id": "site-london-01",
+  "brand_id": "harbor",
+  "site_name": "London Logistics Hub",
+  "site_type": "warehouse",
+  "expected_hours": "Mon-Fri 07:00-19:00",
+  "timezone": "Europe/London",
+  "brief": "Distribution hub with 24/7 fenced yard. Public footpath runs outside the north fence; anyone climbing or inside the yard after 19:00 without a scheduled delivery is unauthorized.",
+  "cameras": ["cam-north-gate", "cam-east-dock", "cam-rear-fence"],
+  "site_policies": [
+    "No pedestrian presence in yard after 20:00",
+    "Always alert on perimeter climb or forced roller shutter"
+  ],
+  "restricted_zones": ["North perimeter fence", "Fuel compound"],
+  "high_value_zones": ["Loading bay 1-4", "Bonded cage"],
+  "critical_assets": ["Loading bay roller shutters", "Diesel tank"],
+  "known_benign_patterns": [
+    "Scheduled waste collection truck Tuesdays 03:00-03:30",
+    "Wind blowing tarpaulin near bay 4"
+  ],
+  "authorized_contractors": [
+    {
+      "name": "Apex Electrical Ltd",
+      "schedule": "Sat 08:00-14:00",
+      "vehicle": "White Ford Transit"
+    }
+  ],
+  "temporary_notes": ["Scaffolding erected on east wall until Friday 17:00"],
+  "response_policy": {
+    "after_hours_people": "alert",
+    "perimeter": "alert",
+    "wildlife": "suppress",
+    "loiter_minutes": 3,
+    "police_on_proven": true,
+    "talk_down": true
+  },
+  "keyholders": [
+    {
+      "name": "Sarah Patel",
+      "phone": "+447700900123",
+      "role": "primary_keyholder",
+      "priority": 1,
+      "notify_on": ["alert"],
+      "channels": ["phone", "sms"],
+      "email": "s.patel@harbor-logistics.example",
+      "notes": "Call first out of hours; confirm site passphrase."
+    },
+    {
+      "name": "David Brooks",
+      "phone": "+447700900456",
+      "role": "secondary_keyholder",
+      "priority": 2,
+      "notify_on": ["alert", "review"],
+      "channels": ["phone", "whatsapp"],
+      "email": "",
+      "notes": "Backup contact if primary does not answer within 2 minutes."
+    }
+  ],
+  "webhook_url": "https://arc.example/webhooks/novin/site-london-01",
+  "webhook_verified": true,
+  "destinations": [
+    {
+      "url": "https://arc.example/webhooks/novin/live-cases",
+      "kind": "json",
+      "auth_header": "X-API-Key",
+      "live": true
+    }
+  ],
+  "needs_context": false,
+  "updated_at": "2026-12-01T02:00:00Z"
+}
+```
+
+> **Write-only secret hygiene**: Notice that `auth_value` on `destinations[]` is write-only and is never echoed back on `PUT` or `GET /api/v1/sites/{site_id}` responses.
+
+---
+
+### 7.2 `POST /api/v1/media/upload-url` — Presigned Snapshot or Clip Upload
+
+**Request** (`Authorization: Bearer nvn_live_...`, scope `ingest:write` or `media:provide`):
+
+```json
+{
+  "content_type": "image/jpeg",
+  "content_length": 48210,
+  "data_region": "eu",
+  "expires_in_sec": 300
+}
+```
+
+**Response (`200 OK`)**:
+
+```json
+{
+  "media_ref": "med_01J9Z4K8W2B7X9M2P4Q6R8T0V2",
+  "upload_url": "https://uploads.novin.example/presigned/harbor/med_01J9Z4K8W2B7X9M2P4Q6R8T0V2?sig=...",
+  "method": "PUT",
+  "headers": {
+    "Content-Type": "image/jpeg"
+  },
+  "content_type": "image/jpeg",
+  "max_bytes": 10485760,
+  "data_region": "eu",
+  "expires_at": "2026-12-01T02:37:31Z"
+}
+```
+
+Next, `PUT` the raw image/video bytes directly to `upload_url` with `headers` only — **never** include your `Authorization: Bearer` header on the presigned storage PUT. (All four Novin SDKs handle this automatically via `uploadBytes` / `upload_bytes` / `UploadMediaBytes`.)
+
+---
+
+### 7.3 `POST /api/v1/ingest` — Full Alarm Review Request
+
+**Request** (`Authorization: Bearer nvn_live_...`, `Idempotency-Key: <uuid-v4>`, scope `ingest:write`):
+
+```json
+{
+  "brand_id": "harbor",
+  "site": {
+    "site_id": "site-london-01",
+    "camera_id": "cam-north-gate",
+    "site_name": "London Logistics Hub",
+    "zone": "North perimeter fence"
+  },
+  "identity": {
+    "vendor_site_ref": "ARC-SITE-4401",
+    "vendor_camera_ref": "NVR01-CH03",
+    "connector_id": "arc-connector-01"
+  },
+  "external_ref": "arc-alarm-90421",
+  "source_system": "arc-vms",
+  "integration_id": "arc-connector-01",
+  "media_refs": ["med_01J9Z4K8W2B7X9M2P4Q6R8T0V2"],
+  "alarm": {
+    "alarm_code": "BA",
+    "event_type": "perimeter_intrusion",
+    "zone": "Zone 04 - North Gate PIR",
+    "panel_id": "PANEL-LDN-01",
+    "armed_state": "armed",
+    "priority": "high",
+    "triggered_at": "2026-12-01T02:32:28Z"
+  },
+  "keyholders": [
+    {
+      "name": "Sarah Patel",
+      "phone": "+447700900123",
+      "role": "primary_keyholder",
+      "priority": 1,
+      "notify_on": ["alert"],
+      "channels": ["phone", "sms"],
+      "notes": "Call first out of hours; confirm site passphrase."
+    }
+  ],
+  "callback_url": "https://arc.example/webhooks/novin/alarms/arc-alarm-90421",
+  "headless_mode": true,
+  "context": {
+    "after_hours": true,
+    "low_light": true,
+    "vendor": "arc-vms"
+  }
+}
+```
+
+---
+
+### 7.4 Verified Action Case Responses (`alert` vs. `suppress`)
+
+#### Confirmed Threat (`action: "alert"` → `recommended_action: "escalate_keyholder"`)
+
+```json
+{
+  "job_id": "job_01J9Z4K9A1C3E5G7J9M1P3R5T7",
+  "status": "completed",
+  "sandbox": false,
+  "event": {
+    "event_id": "evt_01J9Z4K9A1C3E5G7J9M1P3R5T7",
+    "brand_id": "harbor",
+    "site_id": "site-london-01",
+    "camera_id": "cam-north-gate",
+    "external_ref": "arc-alarm-90421"
+  },
+  "response": {
+    "action": "alert",
+    "threat_level": "high",
+    "category_label": "perimeter_intrusion",
+    "confidence": 0.94,
+    "summary": "Unauthorized person climbed the north perimeter fence after hours and moved toward loading bay 1.",
+    "observed_facts": [
+      "Single adult in dark hooded jacket scaled the north perimeter fence at 02:32:29 UTC.",
+      "Site is armed and outside expected operating hours (Mon-Fri 07:00-19:00 Europe/London).",
+      "Adjacent camera cam-east-dock confirmed subject approaching loading bay roller shutters."
+    ]
+  },
+  "reasoning": {
+    "decision_basis": "Confirmed after-hours perimeter breach inside restricted zone matching site escalation policy.",
+    "explanation": "Visual evidence across trigger and adjacent cameras confirms unauthorized human entry while the panel was armed; no matching authorized contractor or benign pattern applies."
+  },
+  "escalation": {
+    "required": true,
+    "recommended_action": "escalate_keyholder",
+    "callback_url": "https://arc.example/webhooks/novin/alarms/arc-alarm-90421",
+    "keyholders": [
+      {
+        "name": "Sarah Patel",
+        "phone": "+447700900123",
+        "role": "primary_keyholder",
+        "priority": 1,
+        "notify_on": ["alert"],
+        "channels": ["phone", "sms"],
+        "email": "",
+        "notes": "Call first out of hours; confirm site passphrase."
+      }
+    ]
+  }
+}
+```
+
+#### Verified False Alarm (`action: "suppress"` → `recommended_action: "close_no_action"`)
+
+```json
+{
+  "job_id": "job_01J9Z4M2B4D6F8H0K2N4Q6S8U0",
+  "status": "completed",
+  "sandbox": false,
+  "event": {
+    "event_id": "evt_01J9Z4M2B4D6F8H0K2N4Q6S8U0",
+    "brand_id": "harbor",
+    "site_id": "site-london-01",
+    "camera_id": "cam-north-gate",
+    "external_ref": "arc-alarm-90422"
+  },
+  "response": {
+    "action": "suppress",
+    "threat_level": "none",
+    "category_label": "wildlife_or_environmental",
+    "confidence": 0.97,
+    "summary": "False alarm caused by wind-blown tarpaulin near bay 4; no person or vehicle present.",
+    "observed_facts": [
+      "Tarpaulin flapping in strong wind triggered motion detection near bay 4.",
+      "Perimeter fence intact with zero human or vehicle presence across trigger and adjacent views."
+    ]
+  },
+  "reasoning": {
+    "decision_basis": "Matches site known_benign_patterns ('Wind blowing tarpaulin near bay 4') with no threat indicators.",
+    "explanation": "Environmental trigger confirmed benign; safe for automated ARC suppression."
+  },
+  "escalation": {
+    "required": false,
+    "recommended_action": "close_no_action",
+    "callback_url": "https://arc.example/webhooks/novin/alarms/arc-alarm-90422",
+    "keyholders": []
+  }
+}
+```
+
+---
+
+### 7.5 Real-Time SSE Events & Single-Call Operator Steering
+
+Subscribe once to `GET /api/v1/incidents/stream?site_id=site-london-01` (supports `Last-Event-ID` resume and 15-second `: keepalive` heartbeats):
+
+```text
+id: ev_100_1
+event: verdict.initial
+data: {"event":{"event_id":"evt_01J9Z4K9...","site_id":"site-london-01","camera_id":"cam-north-gate","external_ref":"arc-alarm-90421"},"response":{"action":"review","threat_level":"elevated","confidence":0.76,"summary":"Motion at north perimeter; verifying adjacent loading dock."},"escalation":{"required":true,"recommended_action":"operator_review","keyholders":[]}}
+
+id: ev_100_2
+event: tool.request
+data: {"call_id":"call_01J9Z4KB...","tool":"camera.still","site_id":"site-london-01","camera_id":"cam-east-dock","deadline_ms":6000}
+
+id: ev_100_3
+event: ui.directive
+data: {"directive_id":"uid_01J9Z4KC...","action":"open_cameras","camera_ids":["cam-north-gate","cam-east-dock"],"incident_id":"job_01J9Z4K9..."}
+
+id: ev_100_4
+event: verdict.updated
+data: {"event":{"event_id":"evt_01J9Z4K9...","site_id":"site-london-01","camera_id":"cam-north-gate","external_ref":"arc-alarm-90421"},"response":{"action":"alert","threat_level":"high","confidence":0.94,"summary":"Confirmed intruder approaching bay 1 roller shutter."},"escalation":{"required":true,"recommended_action":"escalate_keyholder","keyholders":[{"name":"Sarah Patel","phone":"+447700900123","role":"primary_keyholder","priority":1,"notify_on":["alert"],"channels":["phone","sms"]}]}}
+```
+
+If an ARC operator wants Novin to inspect specific cameras or follow up on an active case, send a single steering call (`POST /api/v1/incidents/{incident_id}/steer`, scope `incidents:steer`, max 4 `camera_ids`):
+
+**Request**:
+
+```json
+{
+  "message": "Track subject toward rear fence and check vehicle parked outside north gate",
+  "actor": "operator-jane",
+  "camera_ids": ["cam-rear-fence", "cam-north-gate"]
+}
+```
+
+**Response (`202 Accepted`)**:
+
+```json
+{
+  "accepted": true,
+  "incident_id": "job_01J9Z4K9A1C3E5G7J9M1P3R5T7",
+  "message_id": "msg_01J9Z4KD...",
+  "sequence": 1,
+  "delivered": "live",
+  "camera_ids": ["cam-rear-fence", "cam-north-gate"]
+}
+```
+
+---
+
+## 8. Multi-Language SDK Examples (`sites.upsert` → `ingest.submit`)
+
+### C# (`.NET 8` & `.NET Framework 4.7.2/4.8` `netstandard2.0`)
+
+```csharp
+using Novin.Sdk;
+
+using var client = new NovinClient(new NovinClientOptions(
+    BaseUrl: "https://api.novin.uk",
+    ApiKey: Environment.GetEnvironmentVariable("NOVIN_API_KEY")!
+));
+
+// 1. Onboard site context, keyholder telephone numbers & standing webhook URL once per site
+await client.Sites.UpsertAsync("site-london-01", new SiteContextRequest(
+    SiteName: "London Logistics Hub",
+    SiteType: "warehouse",
+    ExpectedHours: "Mon-Fri 07:00-19:00",
+    Timezone: "Europe/London",
+    Brief: "Fenced distribution yard; no pedestrian presence after 20:00.",
+    KnownBenignPatterns: new[] { "Nightly waste truck Tuesdays 03:00-03:30" },
+    Keyholders: new[]
+    {
+        new KeyholderContact(
+            Name: "Sarah Patel",
+            Phone: "+447700900123",
+            Role: "primary_keyholder",
+            Priority: 1,
+            NotifyOn: new[] { "alert" },
+            Channels: new[] { "phone", "sms" },
+            Notes: "Confirm site passphrase before dispatch."
+        )
+    },
+    WebhookUrl: "https://arc.example/webhooks/novin/site-london-01"
+));
+
+// 2. Upload trigger image via presigned PUT & submit alarm with structured metadata + callback URL
+var mediaRef = (await client.Media.UploadBytesAsync(jpegBytes, "image/jpeg", dataRegion: "eu")).MediaRef;
+var verdict = await client.Ingest.SubmitAsync(new IngestEventRequest(
+    BrandId: "harbor",
+    Site: new SitePlacement(SiteId: "site-london-01", CameraId: "cam-north-gate", Zone: "North perimeter fence"),
+    MediaRefs: new[] { mediaRef },
+    ExternalRef: "arc-alarm-90421",
+    SourceSystem: "arc-vms",
+    Alarm: new AlarmContext(
+        AlarmCode: "BA",
+        EventType: "perimeter_intrusion",
+        ArmedState: "armed",
+        Priority: "high",
+        TriggeredAt: "2026-12-01T02:32:28Z"
+    ),
+    CallbackUrl: "https://arc.example/webhooks/novin/alarms/arc-alarm-90421",
+    HeadlessMode: true
+));
+Console.WriteLine($"{verdict.Status} -> {verdict.Escalation?.RecommendedAction}");
+```
+
+### Python (`>= 3.11`)
+
+```python
+import os
+from novin_sdk import NovinClient
+
+with NovinClient("https://api.novin.uk", api_key=os.environ["NOVIN_API_KEY"]) as client:
+    # 1. Onboard site context, keyholders & standing webhook URL
+    client.sites.upsert("site-london-01", {
+        "site_name": "London Logistics Hub",
+        "site_type": "warehouse",
+        "expected_hours": "Mon-Fri 07:00-19:00",
+        "timezone": "Europe/London",
+        "brief": "Fenced distribution yard; no pedestrian presence after 20:00.",
+        "known_benign_patterns": ["Nightly waste truck Tuesdays 03:00-03:30"],
+        "keyholders": [
+            {
+                "name": "Sarah Patel",
+                "phone": "+447700900123",
+                "role": "primary_keyholder",
+                "priority": 1,
+                "notify_on": ["alert"],
+                "channels": ["phone", "sms"],
+                "notes": "Confirm site passphrase before dispatch.",
+            }
+        ],
+        "webhook_url": "https://arc.example/webhooks/novin/site-london-01",
+    })
+
+    # 2. Upload trigger image via presigned PUT & submit alarm
+    with open("north-gate.jpg", "rb") as fh:
+        media_ref = client.media.upload_bytes(fh.read(), content_type="image/jpeg", data_region="eu")
+
+    verdict = client.ingest.submit({
+        "brand_id": "harbor",
+        "site": {"site_id": "site-london-01", "camera_id": "cam-north-gate", "zone": "North perimeter fence"},
+        "media_refs": [media_ref],
+        "external_ref": "arc-alarm-90421",
+        "source_system": "arc-vms",
+        "alarm": {
+            "alarm_code": "BA",
+            "event_type": "perimeter_intrusion",
+            "armed_state": "armed",
+            "priority": "high",
+            "triggered_at": "2026-12-01T02:32:28Z",
+        },
+        "callback_url": "https://arc.example/webhooks/novin/alarms/arc-alarm-90421",
+        "headless_mode": True,
+    })
+    print(verdict["status"], verdict.get("escalation", {}).get("recommended_action"))
+```
+
+### TypeScript (`Node.js >= 20`)
+
+```ts
+import { readFile } from "node:fs/promises";
+import { NovinClient } from "@novin/sdk";
+
+const client = new NovinClient({
+  baseUrl: "https://api.novin.uk",
+  apiKey: process.env.NOVIN_API_KEY!,
+});
+
+// 1. Onboard site context, keyholders & standing webhook URL
+await client.sites.upsert("site-london-01", {
+  site_name: "London Logistics Hub",
+  site_type: "warehouse",
+  expected_hours: "Mon-Fri 07:00-19:00",
+  timezone: "Europe/London",
+  brief: "Fenced distribution yard; no pedestrian presence after 20:00.",
+  known_benign_patterns: ["Nightly waste truck Tuesdays 03:00-03:30"],
+  keyholders: [
+    {
+      name: "Sarah Patel",
+      phone: "+447700900123",
+      role: "primary_keyholder",
+      priority: 1,
+      notify_on: ["alert"],
+      channels: ["phone", "sms"],
+      notes: "Confirm site passphrase before dispatch.",
+    },
+  ],
+  webhook_url: "https://arc.example/webhooks/novin/site-london-01",
+});
+
+// 2. Upload trigger image via presigned PUT & submit alarm
+const mediaRef = await client.media.uploadBytes(
+  await readFile("north-gate.jpg"),
+  "image/jpeg",
+  { dataRegion: "eu" }
+);
+
+const verdict = await client.ingest.submit({
+  brand_id: "harbor",
+  site: { site_id: "site-london-01", camera_id: "cam-north-gate", zone: "North perimeter fence" },
+  media_refs: [mediaRef],
+  external_ref: "arc-alarm-90421",
+  source_system: "arc-vms",
+  alarm: {
+    alarm_code: "BA",
+    event_type: "perimeter_intrusion",
+    armed_state: "armed",
+    priority: "high",
+    triggered_at: "2026-12-01T02:32:28Z",
+  },
+  callback_url: "https://arc.example/webhooks/novin/alarms/arc-alarm-90421",
+  headless_mode: true,
+});
+console.log(verdict.status, verdict.escalation?.recommended_action);
+```
+
+### Go (`Go >= 1.22`, stdlib only)
+
+```go
+// 1. Onboard site context, keyholders & standing webhook URL
+_, err := client.UpsertSite(ctx, "site-london-01", novin.SiteContextRequest{
+	SiteName:            "London Logistics Hub",
+	SiteType:            "warehouse",
+	ExpectedHours:       "Mon-Fri 07:00-19:00",
+	Timezone:            "Europe/London",
+	Brief:               "Fenced distribution yard; no pedestrian presence after 20:00.",
+	KnownBenignPatterns: []string{"Nightly waste truck Tuesdays 03:00-03:30"},
+	Keyholders: []novin.KeyholderContact{
+		{
+			Name:     "Sarah Patel",
+			Phone:    "+447700900123",
+			Role:     "primary_keyholder",
+			Priority: 1,
+			NotifyOn: []string{"alert"},
+			Channels: []string{"phone", "sms"},
+			Notes:    "Confirm site passphrase before dispatch.",
+		},
+	},
+	WebhookURL: "https://arc.example/webhooks/novin/site-london-01",
+})
+
+// 2. Upload trigger image via presigned PUT & submit alarm
+intent, err := client.UploadMediaBytes(ctx, jpegBytes, "image/jpeg", &novin.UploadMediaOptions{DataRegion: "eu"})
+verdict, err := client.Ingest(ctx, novin.IngestEventRequest{
+	BrandID:      "harbor",
+	Site:         &novin.SitePlacement{SiteID: "site-london-01", CameraID: "cam-north-gate", Zone: "North perimeter fence"},
+	MediaRefs:    []string{intent.MediaRef},
+	ExternalRef:  "arc-alarm-90421",
+	SourceSystem: "arc-vms",
+	Alarm: &novin.AlarmContext{
+		AlarmCode:   "BA",
+		EventType:   "perimeter_intrusion",
+		ArmedState:  "armed",
+		Priority:    "high",
+		TriggeredAt: "2026-12-01T02:32:28Z",
+	},
+	CallbackURL:  "https://arc.example/webhooks/novin/alarms/arc-alarm-90421",
+	HeadlessMode: novin.BoolPtr(true),
+})
+fmt.Println(verdict.Status, verdict.Escalation)
+```
+
+---
+
+## Related Guides
+
+- [5-Minute Quickstart](./quickstart.mdx)
+- [Webhooks, Unified SSE & Headless BMS Routing](./webhooks-and-sse.mdx)
+- [Camera & Media Tool Provider Bridge](./camera-tool-provider.mdx)
+- [Operator Steering & Opt-In UI Bridge](./investigations-and-ui-bridge.mdx)
+- [Errors, Rate Limits, Idempotency & Sandbox](./errors-and-idempotency.mdx)
+- [Back to Overview](../index.mdx)

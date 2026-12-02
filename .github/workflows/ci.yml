@@ -1,0 +1,246 @@
+name: Novin SDK CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: novin-sdk-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  contract-and-spec:
+    name: Contract, OpenAPI & Hygiene Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate OpenAPI 3.1 parity, conformance vectors & public hygiene
+        run: |
+          python3 - <<'PY'
+          import json
+          import pathlib
+          import re
+          import sys
+
+          root = pathlib.Path(".")
+          openapi_path = root / "openapi" / "novin-v1.openapi.json"
+          docs_openapi_path = root / "docs" / "openapi" / "novin-v1.openapi.json"
+          conformance_path = root / "spec" / "conformance.json"
+
+          spec = json.loads(openapi_path.read_text(encoding="utf-8"))
+          docs_spec = json.loads(docs_openapi_path.read_text(encoding="utf-8"))
+          if spec != docs_spec:
+              sys.exit("ERROR: openapi/novin-v1.openapi.json differs from docs/openapi/novin-v1.openapi.json")
+
+          expected_paths = {
+              "/health",
+              "/api/v1/sites/{site_id}",
+              "/api/v1/media/upload-url",
+              "/api/v1/ingest",
+              "/api/v1/ingest/{job_id}",
+              "/api/v1/incidents",
+              "/api/v1/incidents/{job_id}",
+              "/api/v1/incidents/{identifier}/updates",
+              "/api/v1/incidents/{incident_id}/steer",
+              "/api/v1/incidents/stream",
+              "/api/v1/integrations/capabilities",
+              "/api/v1/integrations/provider",
+              "/api/v1/integrations/provider/heartbeat",
+              "/api/v1/integrations/tool-results/{call_id}",
+          }
+          actual_paths = set(spec.get("paths", {}).keys())
+          if actual_paths != expected_paths:
+              sys.exit(
+                  f"ERROR: OpenAPI path mismatch. Extra={sorted(actual_paths - expected_paths)}, "
+                  f"Missing={sorted(expected_paths - actual_paths)}"
+              )
+
+          http_methods = {"get", "post", "put", "delete", "patch"}
+          op_count = 0
+          for path_key, item in spec["paths"].items():
+              for method, op in item.items():
+                  if method.lower() not in http_methods:
+                      continue
+                  op_count += 1
+                  responses = op.get("responses", {})
+                  for code, resp in responses.items():
+                      if str(code).startswith("2"):
+                          content = resp.get("content", {})
+                          for media_type, media_obj in content.items():
+                              if "json" in media_type and not media_obj.get("schema"):
+                                  sys.exit(f"ERROR: empty 2xx JSON schema on {method.upper()} {path_key}")
+
+          if op_count != 17:
+              sys.exit(f"ERROR: expected 17 OpenAPI operations, got {op_count}")
+
+          conf = json.loads(conformance_path.read_text(encoding="utf-8"))
+          required_sections = (
+              "signing_vectors",
+              "verification_vectors",
+              "sse_vectors",
+              "ui_directive_vectors",
+              "tool_bridge_vectors",
+          )
+          for section in required_sections:
+              if not isinstance(conf.get(section), list) or not conf[section]:
+                  sys.exit(f"ERROR: spec/conformance.json missing or empty section '{section}'")
+
+          # Scan public repository files for accidental credential leaks or unallowlisted internal paths.
+          ignore_dirs = {".git", "node_modules", "bin", "obj", "dist", "__pycache__", ".pytest_cache"}
+          binary_exts = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".woff", ".woff2", ".pdf", ".mp4"}
+          private_key_marker = "-----BEGIN " + "PRIVATE KEY-----"
+          secret_checks = [
+              ("aws_key", re.compile(r"AKIA[0-9A-Z]{16}")),
+              ("live_novin_key", re.compile(r"\bnvn_live_(?!your_|example|placeholder|demo|test|xxx|\.\.\.)[A-Za-z0-9_-]{24,}")),
+              ("test_novin_key", re.compile(r"\bnvn_test_(?!your_|example|placeholder|demo|sandbox|xxx|\.\.\.)[A-Za-z0-9_-]{24,}")),
+              ("whsec_real", re.compile(r"\bwhsec_(?!test|primary|secondary|current|previous|example|placeholder|demo|sandbox|old|new|your_|conformance|secret)[A-Za-z0-9_-]{24,}")),
+          ]
+          errors = []
+          for fp in sorted(root.rglob("*")):
+              if not fp.is_file():
+                  continue
+              if any(part in ignore_dirs for part in fp.parts):
+                  continue
+              if fp.suffix.lower() in binary_exts:
+                  continue
+              rel = fp.relative_to(root).as_posix()
+              try:
+                  text = fp.read_text(encoding="utf-8")
+              except UnicodeDecodeError:
+                  continue
+              if private_key_marker in text:
+                  errors.append(f"{rel}: private key material detected")
+              for label, pat in secret_checks:
+                  if label == "whsec_real" and ("conformance.json" in rel or "test" in rel.lower()):
+                      continue
+                  if pat.search(text):
+                      errors.append(f"{rel}: potential secret ({label}) detected")
+
+          if errors:
+              sys.exit("\n".join(errors))
+
+          print(
+              f"OK: OpenAPI 3.1 ({len(actual_paths)} paths / {op_count} ops), "
+              f"conformance.json ({len(conf['verification_vectors'])} webhook vectors), "
+              f"and public hygiene gate passed."
+          )
+          PY
+
+  csharp-sdk:
+    name: C# SDK (.NET 8 + netstandard2.0)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build net8.0 (Release, warnings as errors)
+        run: dotnet build csharp/Novin.Sdk/Novin.Sdk.csproj -c Release -f net8.0 -warnaserror
+      - name: Build netstandard2.0 (Release, warnings as errors)
+        run: dotnet build csharp/Novin.Sdk/Novin.Sdk.csproj -c Release -f netstandard2.0 -warnaserror
+      - name: Run xUnit tests
+        run: dotnet test csharp/Novin.Sdk.Tests/Novin.Sdk.Tests.csproj -c Release -v normal
+      - name: Pack dual-TFM NuGet package and verify assemblies
+        run: |
+          dotnet pack csharp/Novin.Sdk/Novin.Sdk.csproj -c Release -o /tmp/nupkg
+          python3 - <<'PY'
+          import glob
+          import sys
+          import zipfile
+
+          pkgs = sorted(glob.glob("/tmp/nupkg/Novin.Sdk.*.nupkg"))
+          if not pkgs:
+              sys.exit("ERROR: no Novin.Sdk.*.nupkg generated")
+          required = {
+              "lib/net8.0/Novin.Sdk.dll",
+              "lib/net8.0/Novin.Sdk.xml",
+              "lib/netstandard2.0/Novin.Sdk.dll",
+              "lib/netstandard2.0/Novin.Sdk.xml",
+          }
+          with zipfile.ZipFile(pkgs[0]) as zf:
+              names = set(zf.namelist())
+          missing = sorted(required - names)
+          if missing:
+              sys.exit(f"ERROR: {pkgs[0]} missing expected dual-TFM entries: {missing}")
+          print(f"OK: verified dual-TFM assemblies & XML docs inside {pkgs[0]}")
+          PY
+
+  python-sdk:
+    name: Python SDK (${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install Python SDK and pytest
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ./python pytest
+      - name: Run Python SDK test suite
+        run: pytest -v python/tests
+
+  typescript-sdk:
+    name: TypeScript SDK (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["20", "22"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Install dependencies
+        working-directory: typescript
+        run: npm ci || npm install
+      - name: Build and typecheck
+        working-directory: typescript
+        run: |
+          npm run build
+          npm run typecheck
+      - name: Run unit & conformance tests (Node 22+ native TS)
+        if: matrix.node-version != '20'
+        working-directory: typescript
+        run: npm test
+      - name: External consumer package smoke test
+        working-directory: typescript
+        run: |
+          rm -rf /tmp/ts-pack /tmp/ts-consumer
+          mkdir -p /tmp/ts-pack /tmp/ts-consumer
+          npm pack --pack-destination /tmp/ts-pack
+          cd /tmp/ts-consumer
+          printf '{"name":"novin-ts-consumer-smoke","private":true,"type":"module"}\n' > package.json
+          npm install /tmp/ts-pack/novin-sdk-*.tgz
+          node -e 'import("@novin/sdk").then(m => { if (!m.NovinClient || !m.CameraBridge) process.exit(1); console.log("OK:", Object.keys(m).sort().join(", ")); })'
+
+  go-sdk:
+    name: Go SDK (1.22)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: Vet and test Go SDK with race detector
+        working-directory: go
+        run: |
+          go vet ./...
+          go test -v -race ./...

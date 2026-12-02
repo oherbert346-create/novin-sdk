@@ -1,0 +1,55 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "name": "Novin VMS Integration Docs",
+  "theme": "mint",
+  "colors": {
+    "primary": "#0E110F",
+    "light": "#4CC27E",
+    "dark": "#070908"
+  },
+  "openapi": "openapi/novin-v1.openapi.json",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Guides",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "index",
+              "guides/quickstart",
+              "guides/alarm-flow-and-payloads",
+              "guides/authentication"
+            ]
+          },
+          {
+            "group": "VMS, BMS & ARC Integration",
+            "pages": [
+              "guides/webhooks-and-sse",
+              "guides/investigations-and-ui-bridge",
+              "guides/camera-tool-provider",
+              "guides/errors-and-idempotency"
+            ]
+          },
+          {
+            "group": "Releases",
+            "pages": [
+              "guides/changelog"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "openapi": "openapi/novin-v1.openapi.json"
+      }
+    ]
+  },
+  "navbar": {
+    "links": [
+      { "label": "GitHub SDK", "href": "https://github.com/oherbert346-create/novin-sdk" },
+      { "label": "VMS Docs", "href": "https://novin.uk/docs" },
+      { "label": "Request Access", "href": "mailto:info@novin.uk?subject=Novin%20VMS%20Integration%20Access" }
+    ]
+  }
+}

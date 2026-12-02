@@ -1,0 +1,47 @@
+---
+title: Authentication & Enterprise Provisioning
+description: Enterprise-provisioned nvn_live_ and nvn_test_ credentials, least-privilege VMS scopes, and zero-oracle site isolation.
+---
+
+# Authentication & Enterprise Provisioning
+
+Novin is closed-source commercial security software. Integration credentials are provisioned exclusively by **Novin Enterprise Support** for paying enterprise customers and vetted VMS, BMS, and ARC partners ([info@novin.uk](mailto:info@novin.uk?subject=Novin%20VMS%20Integration%20Access)). There is no self-serve API key registration endpoint, and all protected endpoints fail closed (`401`) without a provisioned key.
+
+Every authenticated request sends your provisioned credential in the `Authorization` header:
+
+```http
+Authorization: Bearer nvn_live_your_key_here
+```
+
+## Live vs. Sandbox Credentials
+
+| Prefix | Environment | Behavior |
+|---|---|---|
+| `nvn_live_...` | Production / Staging Live | Full live autonomous security verification, real case records, and real VMS/ARC event delivery. |
+| `nvn_test_...` | Deterministic Sandbox | **Zero-cost guarantee**: deterministic scenario verdicts, real signed webhooks, and real SSE events. |
+
+## Least-Privilege VMS Scope Catalog
+
+Keys are minted with only the scopes required by your integration role across the **13 paths / 15 operations** surface:
+
+| Scope | Authorized Endpoints |
+|---|---|
+| `ingest:write` | `POST /api/v1/ingest`, `GET /api/v1/ingest/{job_id}`, `POST /api/v1/media/upload-url` |
+| `incidents:read` | `GET /api/v1/incidents`, `GET /api/v1/incidents/{job_id}`, `GET /api/v1/incidents/{identifier}/updates`, `GET /api/v1/incidents/stream`, `GET /api/v1/ingest/{job_id}`, `GET /api/v1/integrations/capabilities`, `GET /api/v1/integrations/provider` |
+| `incidents:steer` | `POST /api/v1/incidents/{incident_id}/steer` |
+| `ui:bridge` | `GET /api/v1/integrations/capabilities`, `PUT /api/v1/integrations/capabilities`, `ui.directive` / `ui.suggest` SSE events |
+| `media:provide` | `GET /api/v1/integrations/provider`, `PUT /api/v1/integrations/provider`, `POST /api/v1/integrations/provider/heartbeat`, `POST /api/v1/integrations/tool-results/{call_id}`, `POST /api/v1/media/upload-url`, `tool.request` SSE events |
+
+## Site Scoping & Zero-Oracle Isolation
+
+Enterprise keys can be bound to explicit `allowed_site_ids` (for example `["site-london-01"]`). Requests targeting any site outside the key's allowlist always return `404 Not Found`—identical to a nonexistent resource—preventing cross-site enumeration.
+
+## Key Rotation & Revocation
+
+To rotate a compromised or expiring integration key with a dual-key grace window—or to revoke a credential immediately across all API replicas—contact your Novin technical account lead or email [info@novin.uk](mailto:info@novin.uk?subject=Novin%20VMS%20Key%20Rotation).
+
+## Related Guides
+
+- [5-Minute Quickstart](./quickstart.mdx)
+- [Errors, Rate Limits, Idempotency & Sandbox](./errors-and-idempotency.mdx)
+- [Back to Overview](../index.mdx)

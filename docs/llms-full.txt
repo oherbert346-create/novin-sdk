@@ -1,0 +1,51 @@
+# Novin VMS Integration Surface & SDKs — Full Reference (llms-full.txt)
+
+## Overview
+- Novin is closed-source commercial security software. Integration credentials are provisioned directly by Novin for paying enterprise customers and vetted VMS, BMS, and ARC partners (`mailto:info@novin.uk?subject=Novin%20VMS%20Integration%20Access`), never self-serve, and expose zero proprietary AI/VLM logic or internal models.
+- Novin's autonomous pipeline owns alarm verification and multi-camera execution internally while exposing only clean case verdicts, single-call operator steering, a local-RTSP camera tool bridge, and opt-in `1–4` camera UI directives.
+- Production Base URL: `https://api.novin.uk`
+- Staging Base URL: `https://staging-api.novin.uk`
+- Portal: `https://novin.uk/docs` | GitHub SDK: `https://github.com/oherbert346-create/novin-sdk` | Static Reference: [`./reference.html`](./reference.html) | OpenAPI 3.1: [`./openapi/novin-v1.openapi.json`](./openapi/novin-v1.openapi.json)
+- Official Thin SDKs (GitHub-direct install):
+  - C# (`net8.0` zero-dep + `netstandard2.0` for `.NET Framework 4.7.2/4.8`, includes `NovinCameraBridge`): `git clone https://github.com/oherbert346-create/novin-sdk.git` + `dotnet add reference novin-sdk/csharp/Novin.Sdk/Novin.Sdk.csproj`
+  - Python (`>=3.11`, includes `AsyncCameraBridge`): `pip install "novin-sdk @ git+https://github.com/oherbert346-create/novin-sdk.git#subdirectory=python"`
+  - TypeScript (`Node >=20`, zero runtime deps, includes `CameraBridge`): `git clone https://github.com/oherbert346-create/novin-sdk.git && npm install ./novin-sdk/typescript`
+  - Go (`>=1.22`, stdlib only): `go get github.com/oherbert346-create/novin-sdk/go@v1.0.0`
+
+## Authentication & Enterprise Provisioning
+- Header: `Authorization: Bearer nvn_live_...` (production) or `Authorization: Bearer nvn_test_...` (zero-cost deterministic sandbox).
+- Least-privilege VMS scopes: `ingest:write`, `incidents:read`, `incidents:steer`, `sites:read`, `sites:write`, `ui:bridge`, `media:provide`.
+- Site isolation (`allowed_site_ids`): cross-site requests always return `404 Not Found` (zero enumeration).
+
+## Enterprise VMS Integration Endpoints (14 Paths / 17 Operations)
+- **System**: `GET /health` -> `{"status": "ok", "service": "novin-api", "version": "1.0.0"}`
+- **Site Context & Keyholders**:
+  - `GET /api/v1/sites/{site_id}` (scope `sites:read`; retrieve persisted site context, operating hours, rules, contractors, prioritized `keyholders[]`, `response_policy`, and standing output `webhook_url`/`destinations[]`)
+  - `PUT /api/v1/sites/{site_id}` (scope `sites:write`; upsert `site_name`, `site_type`, `expected_hours`, `timezone`, `brief`, `cameras`, `site_policies`, `restricted_zones`, `high_value_zones`, `critical_assets`, `known_benign_patterns`, `authorized_contractors`, `temporary_notes`, `response_policy`, up to 10 prioritized `keyholders[]` with E.164 `phone`/`name`/`role`/`priority`/`notify_on`/`channels`/`email`/`notes`, standing `webhook_url`, and up to 8 `destinations[]`)
+- **Media**: `POST /api/v1/media/upload-url` (JPEG/PNG <=10 MiB, MP4 <=50 MiB; returns `media_ref` + presigned PUT `upload_url`; never attach Bearer token to `upload_url`)
+- **Alarms & Ingest**:
+  - `POST /api/v1/ingest` (scope `ingest:write`; required `brand_id` + `site` `{site_id, camera_id?}`; supports `media_refs`, `alarm` `{alarm_code, event_type, zone, panel_id, armed_state, priority, triggered_at}`, per-event `keyholders[]` overriding stored site keyholders, per-event `callback_url` / `deliver_to[]`, `source_system`, `Idempotency-Key`, `headless_mode: true`; returns verified Action Case including `response`, `reasoning`, and `escalation` `{required, recommended_action: "escalate_keyholder"|"escalate_operator"|"operator_review"|"close_no_action", keyholders: [...], callback_url?}`)
+  - `GET /api/v1/ingest/{job_id}`
+- **End-to-End Guide**: [`./guides/alarm-flow-and-payloads.mdx`](./guides/alarm-flow-and-payloads.mdx) (visual architecture, sequence, and escalation routing diagrams + required-vs-recommended-vs-flexible contract matrix + complete annotated JSON payloads).
+- **Cases & Operator Steer**:
+  - `GET /api/v1/incidents` (required `?brand_id=`, optional `site_id`, `camera_id`, `action`, `status`, `cursor`, `limit`; returns `{"incidents": [...], "next_cursor": ...}`)
+  - `GET /api/v1/incidents/{job_id}` (optional `?wait_ms=0..10000`)
+  - `GET /api/v1/incidents/{identifier}/updates?since_seq=N&limit=200&wait_ms=0..10000`
+  - `POST /api/v1/incidents/{incident_id}/steer` (scope `incidents:steer`; body `{message, actor?, camera_ids?}` max 4 cameras; returns HTTP `202` `{accepted, incident_id, message_id, sequence, delivered, camera_ids}`)
+- **Real-Time Stream**: `GET /api/v1/incidents/stream` (Unified SSE with `Last-Event-ID` resume, 15s keepalives, events: `ready`, `verdict.initial`, `verdict.updated`, `ui.directive`, `ui.suggest`, `tool.request`)
+- **VMS Camera & UI Bridge**:
+  - `GET /api/v1/integrations/capabilities` -> `{"capabilities": {...}, "allowed_actions": [...]}`
+  - `PUT /api/v1/integrations/capabilities` (1..4 cameras max; human-only dispositions `resolve`/`dismiss`/`escalate`/`acknowledge`/`steer`/`recheck` strictly refused) -> `{"capabilities": {...}, "allowed_actions": [...]}`
+  - `GET /api/v1/integrations/provider` -> `{"brand_id": ..., "count": 1, "providers": [...]}`
+  - `PUT /api/v1/integrations/provider` (raw RTSP URLs/credentials strictly rejected) -> `{"provider": {...}, "supported_tools": [...]}`
+  - `POST /api/v1/integrations/provider/heartbeat` -> `{"ok": true, "provider": {...}}`
+  - `POST /api/v1/integrations/tool-results/{call_id}` -> `{"ok": true, "accepted": true, "call_id": "...", "status": "ok"}`
+
+## Signed Webhooks & Security
+- Header: `X-Novin-Signature-256: t=<unix>,v1=<hex>[,v1=<prev_hex>]` (HMAC-SHA256 of `<t>.<raw_body>`).
+- Default timestamp tolerance: `300s`. Replay protection via `X-Novin-Delivery-Id`.
+- All mutating POST endpoints support `Idempotency-Key` (UUIDv4): exact replay returns `X-Idempotent-Replayed: true`; payload mismatch returns `409`; concurrent in-flight duplicate returns `409 Retry-After: 1`.
+
+## Deterministic Sandbox (`nvn_test_`)
+- Triggers: `sandbox_alert`, `sandbox_suppress`, `sandbox_investigate`, `sandbox_rate_limit`, `sandbox_signature_rotation`.
+- Zero billing and zero live VMS calls guaranteed; emits real signed webhook proofs and real SSE events.

@@ -1,0 +1,49 @@
+---
+title: Errors, Rate Limits, Idempotency & Sandbox
+description: RFC 7807 error catalog, universal Idempotency-Key behavior, rate limits, and deterministic nvn_test_ sandbox scenarios.
+---
+
+# Errors, Rate Limits, Idempotency & Sandbox
+
+## Universal `Idempotency-Key`
+
+All mutating `POST` endpoints support the `Idempotency-Key` header (UUIDv4, automatically generated and preserved across retries by every official Novin SDK):
+- Replaying the same key with the same payload returns the cached response with `X-Idempotent-Replayed: true`.
+- Concurrent in-flight duplicates return `409 Conflict` with `Retry-After: 1`.
+- Reusing a key with a different payload returns `409 Conflict` (`idempotency_payload_mismatch`).
+
+## Rate Limits
+
+Per-key sliding-window rate limits return standard headers on every response:
+- `X-RateLimit-Limit`
+- `X-RateLimit-Remaining`
+- `X-RateLimit-Reset`
+- `Retry-After` (on `429 Too Many Requests`)
+
+## RFC 7807 Error Catalog (`application/problem+json`)
+
+| HTTP Status | Meaning | Remediation |
+|---|---|---|
+| `401` | Invalid, expired, or revoked API key | Check `Authorization: Bearer ...` and contact Novin support if rotated |
+| `403` | `scope_denied` — key lacks required scope | Request an updated key profile with the target scope from Novin Enterprise Support |
+| `404` | Resource not found or outside key's `allowed_site_ids` | Verify ID and site scope; cross-site requests always return `404` |
+| `409` | Idempotency payload mismatch or in-flight duplicate | Use a fresh UUIDv4 for distinct requests or retry after `Retry-After` |
+| `413` | Payload exceeds size limit (10 MiB image / 50 MiB clip) | Upload bytes via `POST /api/v1/media/upload-url` |
+| `415` | Invalid media MIME or magic bytes | Send valid JPEG, PNG, or MP4 bytes matching `Content-Type` |
+| `429` | Rate limit or concurrent SSE cap exceeded | Honor `Retry-After` with jittered exponential backoff |
+
+## Deterministic `nvn_test_` Sandbox Scenarios
+
+Pass any of these triggers in `external_ref` or `context.sandbox_scenario` with an enterprise-provisioned `nvn_test_` key:
+
+| Trigger | Deterministic Behavior |
+|---|---|
+| `sandbox_alert` | High-threat `alert` verdict + signed webhook + SSE `verdict.initial` |
+| `sandbox_suppress` | Benign `suppress` verdict + SSE `verdict.initial` |
+| `sandbox_investigate` | `alert` verdict + autonomous follow-up update + 3-camera `ui.directive` + `tool.request` |
+| `sandbox_rate_limit` | Simulated `429` with `Retry-After: 60` and `X-RateLimit-*` headers |
+| `sandbox_signature_rotation` | Emits dual-signature `t=...,v1=<cur>,v1=<prev>` webhook proof |
+
+## Releases & Versioning
+
+See **[Changelog & Versioning](./changelog.mdx)** for `v1.0.0` stability guarantees and release notes, or return to **[Overview](../index.mdx)**.
